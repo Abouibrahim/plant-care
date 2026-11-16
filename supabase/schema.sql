@@ -193,6 +193,22 @@ create view journal with (security_invoker = true) as
   select plant_id, asked_at as at, 'question', thread_id::text, question, id::text
     from questions;
 
+-- Grants: whether a role may use a table at all; the policies below then decide which rows. Supabase
+-- used to grant every new public table to anon, authenticated and service_role by itself. Since its
+-- changelog 45329 (new projects from 2026-05-30, existing ones from 2026-10-30) a new table or view
+-- gets no grant, and every request answers 42501 "permission denied", the service role's too: it
+-- skips the policies, not the grants. The app (authenticated) and the functions (service_role) use
+-- the nine tables; the app alone reads owners (its banner, and is_owner() inside every policy) and
+-- the journal view. anon gets nothing, since the app makes no read without a session. No sequence
+-- needs a grant: every key is a uuid, a text or a date. Running these lines again does no harm.
+grant select, insert, update, delete
+  on species, plants, photos, tasks, push_subscriptions, settings, questions, planting_checks, weather_days
+  to authenticated, service_role;
+grant select on owners, journal to authenticated;
+-- Postgres lets every role run a new function (PUBLIC holds EXECUTE), and Supabase's change leaves
+-- that alone, so this line only says outright what the policies need.
+grant execute on function is_owner() to authenticated;
+
 -- Row level security: the account listed in owners owns everything; any other signed-in account
 -- sees empty tables and cannot write. The functions use the service role, which bypasses this.
 alter table owners             enable row level security;

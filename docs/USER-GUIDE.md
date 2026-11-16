@@ -796,6 +796,7 @@ Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part 
 | --- | --- | --- |
 | "A new version is ready." | An update has downloaded. | Finish what you are doing and tap **Reload**. |
 | "This account is not listed as the owner, so the tables are closed to it. …" | The signed-in account has no row in the owners table, so lists read empty and saves fail. | Sign out and sign in with the owner's account, or add this one (chapter 15), then reopen the app. |
+| "permission denied for table …" | The table has no grant for the app. Since 2026-10-30 Supabase grants a new table to no one, so the SQL that makes one must; with `owners` in the message, every list and save fails. | In the Supabase SQL editor, run the `grant` lines of `supabase/schema.sql` (chapter 15), then reopen the app. |
 | "This account is not the owner of this app" | The server accepts only the account named as the owner. | Sign in with the owner's account. If it already is, the owner id in Vercel is wrong (chapter 15). |
 | "Sign-in failed: Invalid login credentials" | The email or the password is wrong. | Type them again. |
 | "Signed out. Sign in again." | The server no longer accepts the sign-in, or, offline, the phone could not renew it. | Sign in again, or retry once there is signal. |
@@ -852,7 +853,7 @@ The names are in `.env.example`. Vercel gives a changed value only to deployment
 
 ### A new installation
 
-1. **Supabase.** Create a project in West EU (Ireland): `vercel.json` runs the functions in Dublin beside it, and a project elsewhere needs `regions` there set to the Vercel region nearest it. In the SQL editor, run `supabase/schema.sql` once; it is for a new project only. If the run ends with a notice about the "owner photos" policy, add that policy from Storage → Policies: bucket `photos`, all operations for authenticated users, with both expressions set to `bucket_id = 'photos' and is_owner()`.
+1. **Supabase.** Create a project in West EU (Ireland): `vercel.json` runs the functions in Dublin beside it, and a project elsewhere needs `regions` there set to the Vercel region nearest it. In the SQL editor, run `supabase/schema.sql` once; it is for a new project only. Supabase no longer lets anyone use a new table until it is granted, so the script grants the tables to the app and to the functions itself: the project works whether "Automatically expose new tables and functions" was ticked when it was made or not, and it can stay unticked, as Supabase now sets it. If the run ends with a notice about the "owner photos" policy, add that policy from Storage → Policies: bucket `photos`, all operations for authenticated users, with both expressions set to `bucket_id = 'photos' and is_owner()`.
 2. **The owner.** Under Authentication, create one user with an email and a password. In the SQL editor, run `insert into owners (user_id) select id from auth.users where email = '<your email>';` and check it with `select count(*) as owners from owners;`, which must say 1. If it says 0, the email did not match the user's: correct it and run the `insert` again. Under Sign In / Providers, turn off "Allow new users to sign up".
 3. **Claude.** Create an API key at platform.claude.com.
 4. **Web Push.** Generate a key pair once with `npx web-push generate-vapid-keys`.
@@ -865,14 +866,24 @@ The owners row and `OWNER_USER_ID` must name the same account. The row opens the
 
 A project set up phase by phase does not run `schema.sql` again. Run the SQL from the Setup section of each of these files once, in this order: `PHASE5.md` (settings), `PHASE6.md` (questions, and the journal closed to the public key), `PHASE7.md` (planting checks), `PHASE8.md` (weather), then `PHASE10.md` (the owners table, with your email in its insert). The last line of the Phase 10 SQL must say 1. Phases 2, 3, 4, 9, 11 and 12 need no SQL.
 
+These files date from before 2026-10-30, when Supabase stopped granting a new table to the app. Since 2026-11-16 the Phase 10 SQL grants every table and the journal view as `supabase/schema.sql` does, so a project brought up to date in this order today gets its grants too; on tables that already have theirs, those lines change nothing.
+
 Do not run the SQL of Phase 6, 7 or 8 again after Phase 10: each run sets its table back to "any signed-in account". If one was run again, run the Phase 10 SQL again.
 
 ### Check that only the owner gets in
 
-In the Supabase SQL editor, this must say 0:
+In the Supabase SQL editor, this must say 0, or fail with "permission denied for view journal" on a project made with Supabase's defaults since 2026-05-30, where the public key is granted nothing at all:
 
 ```sql
 set role anon; select count(*) from journal; reset role;
+```
+
+this must list nothing, since a table or view it lists is closed to the app (the `grant` lines of `supabase/schema.sql` open it):
+
+```sql
+select relname from pg_class
+ where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')
+   and not has_table_privilege('authenticated', oid, 'select');
 ```
 
 this must say 1:

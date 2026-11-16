@@ -17,6 +17,8 @@ Reference: item 1.2 of the review. Since Phase 1 every table policy read `to aut
 - [ ] ★ Supabase → Authentication → Sign In / Providers: "Allow new users to sign up" off (the ★ check of `PHASE6.md`). The SQL below closes the tables either way; the toggle still keeps strangers from making accounts at all.
 - [ ] ★ Run this once in the Supabase SQL editor (project → SQL Editor → New query → Run), with your sign-in email in the `insert` statement. `supabase/schema.sql` has the same table, function and policies for a fresh project. Running it twice does no harm. Until it is run, the policies stay as they were.
 
+  Amended on 2026-11-16, before it was ever run: the `grant` lines are new. Since 2026-10-30 Supabase gives a new table no grant, and `is_owner()` reads `owners` as the signed-in user inside every policy, so without the grant on `owners` every read and write of the app, photos included, would fail with "permission denied for table owners". The last two grant the nine tables and the journal view as `supabase/schema.sql` does; a table made before 2026-10-30 has them already, and there they change nothing (`docs/DECISIONS.md`, 2026-11-16). If a copy without them was run, run this SQL again as it stands.
+
   ```sql
   create table if not exists owners (
     user_id    uuid primary key references auth.users(id) on delete cascade,
@@ -25,11 +27,13 @@ Reference: item 1.2 of the review. Since Phase 1 every table policy read `to aut
   alter table owners enable row level security;
   drop policy if exists owners_read on owners;
   create policy owners_read on owners for select to authenticated using (user_id = auth.uid());
+  grant select on owners to authenticated;
 
   create or replace function is_owner() returns boolean
     language sql stable
     set search_path = public
     as $$ select exists (select 1 from owners where user_id = auth.uid()) $$;
+  grant execute on function is_owner() to authenticated;
 
   -- Your account: the row the policies look for (the same id as OWNER_USER_ID in Vercel).
   insert into owners (user_id)
@@ -54,6 +58,10 @@ Reference: item 1.2 of the review. Since Phase 1 every table policy read `to aut
   create policy owner_all on questions          for all to authenticated using (is_owner()) with check (is_owner());
   create policy owner_all on planting_checks    for all to authenticated using (is_owner()) with check (is_owner());
   create policy owner_all on weather_days       for all to authenticated using (is_owner()) with check (is_owner());
+  grant select, insert, update, delete
+    on species, plants, photos, tasks, push_subscriptions, settings, questions, planting_checks, weather_days
+    to authenticated, service_role;
+  grant select on journal to authenticated;
 
   do $$ begin
     drop policy if exists "owner photos" on storage.objects;
