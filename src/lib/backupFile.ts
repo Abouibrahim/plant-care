@@ -61,7 +61,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function rowsText(n: number): string {
+/** "1 row", "2 rows". */
+export function rowsText(n: number): string {
   return n === 1 ? "1 row" : `${n} rows`;
 }
 
@@ -136,10 +137,43 @@ export interface RestoreClient {
   from(table: string): unknown;
 }
 
+/** A query's error as postgrest-js shapes it: a fetch that failed has its cause in `details`, and PostgREST may add a `hint`. */
+interface AnswerError {
+  message: string;
+  code?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
 /** What a query answers, in supabase-js and in the in-memory client alike. */
 interface Answer {
   data: unknown;
-  error: { message: string; code?: string } | null;
+  error: AnswerError | null;
+}
+
+const ERROR_LINE_MAX = 300;
+
+/**
+ * A failure on one line: its message, the first "Caused by" line of its details (where a failed fetch
+ * names ENOTFOUND or ECONNREFUSED) and its hint, joined by "; ", every run of whitespace made one
+ * space, and the whole cut at 300 characters, so that an HTML error page stays one short line. Takes a
+ * query's error, a thrown one, or anything else.
+ */
+export function errorLine(error: unknown): string {
+  const parts: string[] = [];
+  const add = (value: unknown) => {
+    const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+    if (text !== "") parts.push(text);
+  };
+  if (error instanceof Error) add(error.message);
+  else if (isRecord(error)) {
+    add(error.message);
+    if (typeof error.details === "string") add(error.details.split("\n").find((line) => line.trimStart().startsWith("Caused by")));
+    add(error.hint);
+  } else if (error !== null && error !== undefined) add(String(error));
+  const line = parts.join("; ");
+  if (line === "") return "no reason given";
+  return line.length > ERROR_LINE_MAX ? `${line.slice(0, ERROR_LINE_MAX - 1)}…` : line;
 }
 
 /** The part of a table's query builder the check and the restore use. `db.from()` is cast to it, so no supabase type is imported. */
@@ -151,6 +185,7 @@ interface TableQuery {
 interface ReadQuery extends PromiseLike<Answer> {
   order(column: string, options: { ascending: boolean }): ReadQuery;
   gt(column: string, value: string): ReadQuery;
+  eq(column: string, value: string): ReadQuery;
   limit(count: number): ReadQuery;
 }
 
@@ -185,7 +220,7 @@ async function readKeys(db: RestoreClient, table: BackupTable, key: string): Pro
     let q = query(db, table).select(key).order(key, { ascending: true });
     if (last !== null) q = q.gt(key, last);
     const { data, error } = await q.limit(PAGE);
-    if (error) throw new Error(`${table}: the target's keys could not be read: ${error.message}`);
+    if (error) throw new Error(`${table}: the target's keys could not be read: ${errorLine(error)}`);
     const rows = (data ?? []) as BackupRow[];
     for (const row of rows) keys.add(String(row[key]));
     if (rows.length < PAGE) return keys;
@@ -200,7 +235,26 @@ interface Inspected {
   present: Set<string>;
 }
 
-async function inspect(db: RestoreClient, file: BackupFile): Promise<{ tables: Inspected[]; problems: FileProblem[] }> {
+/** The `settings` row the phone writes once a backup's file is saved: `{ at, rows }`, `at` being the file's `made_at`. */
+export const BACKUP_LAST_KEY = "backup:last";
+
+/**
+ * Whether the target took this backup or a later one: its `backup:last` row is dated at or after the
+ * file's `made_at`. The phone writes that row after the file is made, so the file itself holds an
+ * older one, or none, and so does a new project a restore filled or stopped part way in. Only the
+ * project the backup came from, or one in use since, holds this backup's row or a later one.
+ */
+async function tookThisBackup(db: RestoreClient, file: BackupFile): Promise<boolean> {
+  const made = Date.parse(file.made_at);
+  if (Number.isNaN(made)) return false;
+  const { data, error } = await query(db, "settings").select("key,value").eq("key", BACKUP_LAST_KEY).limit(1);
+  if (error) throw new Error(`settings: the target's ${BACKUP_LAST_KEY} row could not be read: ${errorLine(error)}`);
+  const value = ((data ?? []) as BackupRow[])[0]?.value;
+  const at = isRecord(value) && typeof value.at === "string" ? Date.parse(value.at) : Number.NaN;
+  return !Number.isNaN(at) && at >= made;
+}
+
+async function inspect(db: RestoreClient, file: BackupFile): Promise<{ tables: Inspected[]; problems: FileProblem[]; inUse: boolean }> {
   const tables: Inspected[] = [];
   const problems: FileProblem[] = [];
   for (const { name, key } of BACKUP_TABLES) {
@@ -209,10 +263,18 @@ async function inspect(db: RestoreClient, file: BackupFile): Promise<{ tables: I
     for (const row of rows) for (const column of Object.keys(row)) columns.add(column);
     const probe = await query(db, name).select([...columns].join(",")).limit(0);
     if (probe.error) {
-      // Only an answer that names a missing column says the table lacks one; any other failure (no such
-      // table, a wrong key, no network) is a project that could not be read.
-      const lacks = MISSING_COLUMN.has(probe.error.code ?? "");
-      problems.push({ table: name, message: `${lacks ? "the target lacks a column of the file" : "the target could not be read"}: ${probe.error.message}` });
+      const code = probe.error.code ?? "";
+      if (code === "") {
+        // No Postgres or PostgREST code: the request never reached a table (no network, a key the gateway
+        // refuses, an HTML error page). Every other table would fail the same way, each after its own
+        // retries, so the check stops here and says it once.
+        problems.push({ message: `The target could not be read: ${errorLine(probe.error)}` });
+        return { tables, problems, inUse: false };
+      }
+      // Only an answer that names a missing column says the table lacks one; any other coded answer (no
+      // such table, permission denied) is a table that could not be read.
+      const lacks = MISSING_COLUMN.has(code);
+      problems.push({ table: name, message: `${lacks ? "the target lacks a column of the file" : "the target could not be read"}: ${errorLine(probe.error)}` });
       continue;
     }
     const present = await readKeys(db, name, key);
@@ -222,17 +284,35 @@ async function inspect(db: RestoreClient, file: BackupFile): Promise<{ tables: I
     if (foreign > 0 && CORE_TABLES.has(name)) problems.push({ table: name, message: `the target holds ${rowsText(foreign)} of its own, not in the file` });
     tables.push({ report: { table: name, inFile: rows.length, inTarget: present.size, already, foreign }, key, present });
   }
-  return { tables, problems };
+  // Asked only of a settings table that could be read; the refusal goes first, since it explains the rest.
+  const inUse = tables.some((t) => t.report.table === "settings") && (await tookThisBackup(db, file));
+  if (inUse) {
+    problems.unshift({
+      message: "The target took this backup or a later one (its backup:last row says so): it is a project in use, not a new one. Check RESTORE_SUPABASE_URL in .env.restore.",
+    });
+  }
+  return { tables, problems, inUse };
+}
+
+/** What the check found: each table read beside the file, the problems, and whether the target is a project in use. */
+export interface TargetCheck {
+  reports: TargetReport[];
+  problems: FileProblem[];
+  /** The target's `backup:last` row is dated at or after the file: it took this backup or a later one. */
+  inUse: boolean;
 }
 
 /**
  * Sets the target beside a file `checkFile` accepted, table by table: the table must take the file's
  * columns (a read of them that asks for no rows), and its keys give the file's rows already there and
- * the rows of its own. A core table with rows of its own marks a project with data of its own.
+ * the rows of its own. A core table with rows of its own marks a project with data of its own, and a
+ * `backup:last` row dated at or after the file marks the project the backup came from, even when
+ * every row it holds is in the file. A failure with no Postgres or PostgREST code ends the check at
+ * that table, with one problem.
  */
-export async function checkTarget(db: RestoreClient, file: BackupFile): Promise<{ reports: TargetReport[]; problems: FileProblem[] }> {
-  const { tables, problems } = await inspect(db, file);
-  return { reports: tables.map((t) => t.report), problems };
+export async function checkTarget(db: RestoreClient, file: BackupFile): Promise<TargetCheck> {
+  const { tables, problems, inUse } = await inspect(db, file);
+  return { reports: tables.map((t) => t.report), problems, inUse };
 }
 
 /**
@@ -255,9 +335,9 @@ export async function restoreInto(db: RestoreClient, file: BackupFile, log: (lin
       try {
         // `on conflict do nothing`: a row the target holds is never updated.
         const { error } = await query(db, name).upsert(chunk, { onConflict: key, ignoreDuplicates: true });
-        if (error) failure = error.message;
+        if (error) failure = errorLine(error);
       } catch (thrown) {
-        failure = thrown instanceof Error ? thrown.message : String(thrown);
+        failure = errorLine(thrown);
       }
       if (failure !== null) throw new Error(`${name}: the write failed after ${written} of its ${missing.length} rows: ${failure}`);
       written += chunk.length;
@@ -274,30 +354,94 @@ export async function restoreInto(db: RestoreClient, file: BackupFile, log: (lin
 /** The one statement that empties the eight tables, for a project that should have been empty. */
 export const EMPTY_ALL_SQL = "truncate species, plants, photos, tasks, questions, planting_checks, settings, weather_days;";
 
+function ownCoreRows(reports: ReadonlyArray<TargetReport>): boolean {
+  return reports.some((r) => r.foreign > 0 && CORE_TABLES.has(r.table));
+}
+
+function fileCoreRows(reports: ReadonlyArray<TargetReport>): boolean {
+  return reports.some((r) => r.already > 0 && CORE_TABLES.has(r.table));
+}
+
 /**
- * The line that follows a refusal when, and only when, a core table holds rows of its own: the check
- * saw that data, and `EMPTY_ALL_SQL` empties a project that should have been empty. A table that lacks
- * a column or could not be read (no such table, a wrong key, no network) has no report, so it never
- * brings the line: emptying would not mend it, and what that project holds was never seen.
+ * The warning that takes the place of the statement to empty the project when a core table holds rows
+ * of its own and a core table already holds rows of the file: a new project holds neither beside the
+ * other, and the project the backup was taken from holds both as soon as it gains a row. Null otherwise.
+ */
+export function sourceWarning(reports: ReadonlyArray<TargetReport>): string | null {
+  return ownCoreRows(reports) && fileCoreRows(reports)
+    ? "The target holds rows of its own beside rows of this file: it may be the project the backup was taken from. Check the Target line."
+    : null;
+}
+
+/**
+ * The statement that empties the project, for a refusal where a core table holds rows of its own and no
+ * core table holds a row of the file: the check saw data that is not this backup's, in a project that
+ * should have been empty. A table that lacks a column or could not be read (no such table, a wrong key,
+ * no network) has no report, so it never brings the line: emptying would not mend it, and what that
+ * project holds was never seen. Rows of the file beside the project's own bring `sourceWarning` instead.
  */
 export function emptyAllHint(reports: ReadonlyArray<TargetReport>): string | null {
-  const ownRows = reports.some((r) => r.foreign > 0 && CORE_TABLES.has(r.table));
-  return ownRows ? `If this project should be empty, run in its SQL editor: ${EMPTY_ALL_SQL}` : null;
+  return ownCoreRows(reports) && !fileCoreRows(reports) ? `If this project should be empty, run in its SQL editor: ${EMPTY_ALL_SQL}` : null;
 }
 
 /**
- * The line that refuses the service-role key before any request when it holds a line break, or null.
- * A quoted value in .env.restore may span lines, and the fetch's header check then refuses the key with
- * an error that quotes it whole, which every table's line would print. A key never holds one.
+ * The one line that follows a refused check, or null: nothing for a project in use, which must never be
+ * invited to be emptied; the warning when it may be the project the backup came from; the statement
+ * that empties it otherwise, when it holds rows of its own.
  */
-export function keyProblem(key: string): string | null {
-  return /[\n\r]/.test(key) ? "RESTORE_SERVICE_ROLE_KEY in .env.restore holds a line break: put the key on one line" : null;
+export function afterRefusal(check: Pick<TargetCheck, "reports" | "inUse">): string | null {
+  if (check.inUse) return null;
+  return sourceWarning(check.reports) ?? emptyAllHint(check.reports);
 }
 
-/** What is left after a restore: steps 5 to 8 of the sequence in the design and the guide. */
+/** Whether the text holds a control character: U+0000 to U+001F, or U+007F. */
+function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/** The role a legacy Supabase key names, a JWT whose middle part is base64url JSON, or null when it is not one or cannot be decoded. */
+function legacyKeyRole(key: string): string | null {
+  const parts = key.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+    return isRecord(payload) && typeof payload.role === "string" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The line that refuses the key of .env.restore before any request, or null. It never quotes the key.
+ *
+ * - A control character (U+0000 to U+001F, U+007F). A quoted value may span lines in that file, and the
+ *   fetch's header check refuses a line break or a NUL with an error that quotes the key whole. A key
+ *   never holds one.
+ * - The publishable key (`sb_publishable_…`), or a legacy key whose role is `anon`: the likeliest slip.
+ *   On a project whose tables are granted to anon it would read every table as empty and end on
+ *   errors a second run cannot mend. A key that cannot be decoded is passed on: the server decides.
+ */
+export function keyProblem(key: string): string | null {
+  if (hasControlCharacter(key)) return "RESTORE_SERVICE_ROLE_KEY in .env.restore holds a line break, a tab or another control character: put the key alone on one line";
+  if (key.startsWith("sb_publishable_") || legacyKeyRole(key) === "anon") {
+    return "RESTORE_SERVICE_ROLE_KEY in .env.restore holds the publishable (anon) key, which cannot write the tables: put the secret key there (sb_secret_…, or the service_role key on an older project)";
+  }
+  return null;
+}
+
+/**
+ * What is left after a restore: steps 5 to 8 of the guide's "Restoring a backup", in substance. They
+ * follow the design's sequence, except that step 5 points to the guide's own step for the owners row
+ * and step 6 names the key each of the two key variables takes.
+ */
 export const AFTER_RESTORE_STEPS: string[] = [
-  "5. Create the account (Authentication → Users), insert its owners row (Phase 10), and turn sign-ups off.",
-  "6. In Vercel, set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and OWNER_USER_ID to the new project and account, then redeploy.",
+  '5. Create the account (Authentication → Users), insert its owners row as in docs/USER-GUIDE.md, chapter 15, "A new installation", step 2, and turn sign-ups off.',
+  "6. In Vercel, set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (the secret key), VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (the publishable key) and OWNER_USER_ID to the new project and account, then redeploy.",
   "7. On the phone, tap Reload and sign in. Then go to Settings → Reminders and tap Turn off, then Turn on: the card reads On already, from the phone's own subscription, but the new project holds none until it is turned on again.",
   "8. Point .env.local at the new project for work on a computer.",
 ];

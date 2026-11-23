@@ -7,6 +7,7 @@ import { localIsoDate } from "../lib/dates";
 import { listDueMarks, listPlants, loadZones, newestPhotos } from "../lib/db";
 import { hasPosition, pinStates, type PinState } from "../lib/map";
 import {
+  isSearch,
   keptZone,
   listState,
   readStoredSort,
@@ -222,7 +223,8 @@ export function PlantsScreen() {
   const dueStates = useMemo(() => (dueStatus === "ready" ? pinStates(due, today) : null), [dueStatus, due, today]);
 
   const sorted = useMemo(() => sortPlants(visible, sort, { listed, due: dueStates }), [visible, sort, listed, dueStates]);
-  const filtering = site !== "all" || zone !== null || species !== null || query.trim() !== "";
+  // A query that folds to nothing (a lone vowel mark or tatweel) narrows nothing, as filterPlants reads it.
+  const filtering = site !== "all" || zone !== null || species !== null || isSearch(query);
   // Under "What is due" the cards wait for the marks, so that they do not move under a finger when they arrive.
   const awaitingDue = sort === "due" && dueStatus === "loading";
 

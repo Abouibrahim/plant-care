@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useState, type FormEvent } from "reac
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { SiteLabel } from "./TypeIcon";
-import { emptyZones, loadZones, recentZones } from "../lib/db";
+import { emptyZones, loadZones, siteZones } from "../lib/db";
 import { PLANT_SOURCES, SITES, type PlantInsert, type PlantSource, type Site, type ZoneLists } from "../types";
 
 // The position sheet brings Leaflet: it loads when the sheet opens.
@@ -42,7 +42,7 @@ export function RecordForm({ initial, onChange, onSubmit, submitLabel, submittin
 
   useEffect(() => {
     let active = true;
-    recentZones(values.site)
+    siteZones(values.site)
       .then((z) => active && setZones(z))
       .catch(() => active && setZones([]));
     return () => {

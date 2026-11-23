@@ -137,6 +137,11 @@ export interface MoveResult {
   moved: string[];
   /** The failure that may have left plants out of `moved`: a write cut off, or for an undo the read of the plants its guard passed over. */
   error: Error | null;
+  /**
+   * The table could not be read after the failure, so `moved` holds only what the writes themselves answered:
+   * a plant left out of it may hold the zone all the same, since a write cut off may have landed.
+   */
+  unread: boolean;
 }
 
 function chunks<T>(items: T[]): T[][] {
@@ -182,11 +187,11 @@ export async function moveToZone(ids: string[], site: Site, zone: string): Promi
       const r = await supabase.from("plants").update({ zone: wanted }).in("id", chunk).eq("site", site).select("id").abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS));
       moved.push(...(must(r) as Array<{ id: string }>).map((row) => row.id));
     }
-    return { moved, error: null };
+    return { moved, error: null, unread: false };
   } catch (err) {
     const rows = await readZones(all);
-    if (rows instanceof Error) return { moved, error: asError(err) };
-    return { moved: rows.filter((row) => row.site === site && row.zone === wanted).map((row) => row.id), error: asError(err) };
+    if (rows instanceof Error) return { moved, error: asError(err), unread: true };
+    return { moved: rows.filter((row) => row.site === site && row.zone === wanted).map((row) => row.id), error: asError(err), unread: false };
   }
 }
 
@@ -226,15 +231,15 @@ export async function undoMove(previous: Array<{ id: string; zone: string }>, si
     }
   } catch (err) {
     const rows = await readZones([...before.keys()]);
-    if (rows instanceof Error) return { moved, error: asError(err) };
-    return { moved: rows.filter(isBack).map((row) => row.id), error: asError(err) };
+    if (rows instanceof Error) return { moved, error: asError(err), unread: true };
+    return { moved: rows.filter(isBack).map((row) => row.id), error: asError(err), unread: false };
   }
   const matched = new Set(moved);
   const passedOver = [...before.keys()].filter((id) => !matched.has(id));
-  if (passedOver.length === 0) return { moved, error: null };
+  if (passedOver.length === 0) return { moved, error: null, unread: false };
   const rows = await readZones(passedOver);
-  if (rows instanceof Error) return { moved, error: rows };
-  return { moved: [...moved, ...rows.filter(isBack).map((row) => row.id)], error: null };
+  if (rows instanceof Error) return { moved, error: rows, unread: true };
+  return { moved: [...moved, ...rows.filter(isBack).map((row) => row.id)], error: null, unread: false };
 }
 
 /**
@@ -268,10 +273,16 @@ export async function deletePlant(id: string): Promise<void> {
   }
 }
 
-/** Distinct zones used at a site, most recently used first, for the zone suggestions. */
-export async function recentZones(site: Site): Promise<string[]> {
-  const r = await supabase.from("plants").select("zone").eq("site", site).order("updated_at", { ascending: false }).limit(100);
-  const rows = must(r) as Array<{ zone: string }>;
+/**
+ * The distinct zones on a site's plants, the zone of the plant changed last first, for the record form's
+ * suggestions and Settings' "Used on plants, not listed yet". Every plant of the site is read, the zone column
+ * alone, in pages: a move stamps each plant it touches, so the 100 plants changed last can all hold one zone.
+ * A zone written several ways (case apart) keeps the spelling of the plant changed last.
+ */
+export async function siteZones(site: Site): Promise<string[]> {
+  const rows = await readPages<{ zone: string }>((from, to) =>
+    supabase.from("plants").select("zone").eq("site", site).order("updated_at", { ascending: false }).order("id", { ascending: false }).range(from, to),
+  );
   const seen = new Set<string>();
   const zones: string[] = [];
   for (const { zone } of rows) {
@@ -1236,11 +1247,27 @@ export async function listAllTasks(): Promise<TaskWithPlant[]> {
 
 const BACKUP_PAGE_TIMEOUT_MS = 30_000;
 
-/** The rows a table holds now. */
-export async function countRows(table: BackupTable): Promise<number> {
-  const r = await supabase.from(table).select("*", { count: "exact", head: true }).abortSignal(AbortSignal.timeout(BACKUP_PAGE_TIMEOUT_MS));
+/**
+ * The account the requests go out under now, or null when there is no session: supabase-js then sends
+ * each request under the public key, which the policies answer with no rows and no error. The backup
+ * asks this around its reads, so that such an answer is never taken for an empty table.
+ */
+export async function sessionUserId(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) return null;
+  return data.session?.user.id ?? null;
+}
+
+/**
+ * The rows a table holds now. A GET that asks for the count and at most one row of the key column alone:
+ * a HEAD answer has no body, so a refused or failed count would lose PostgREST's reason. A count that
+ * comes back missing is a failure, never 0.
+ */
+export async function countRows(table: BackupTable, key: "id" | "key" | "day"): Promise<number> {
+  const r = await supabase.from(table).select(key, { count: "exact" }).limit(1).abortSignal(AbortSignal.timeout(BACKUP_PAGE_TIMEOUT_MS));
   if (r.error) throw new Error(r.error.message);
-  return r.count ?? 0;
+  if (typeof r.count !== "number") throw new Error(t.errors.noData);
+  return r.count;
 }
 
 /** Every row of a table, 1,000 at a time in key order, each page bounded to 30 s; `onRows` hears the running total. */

@@ -32,12 +32,22 @@ export interface MockOptions {
   onQuery?: (q: QueryInfo) => void;
   /** Inserts and upserts check the schema's foreign keys and answer 23503, as Postgres does. Off by default: most tests seed a child alone. */
   foreignKeys?: boolean;
+  /**
+   * Answers a query in place of the tables, when it returns something: an error PostgREST would send, or a
+   * count that went missing. A HEAD request's error loses its message, as it does in postgrest-js, which
+   * has no body to read one from.
+   */
+  respond?: (q: QueryInfo) => Result | undefined;
 }
 
 export interface QueryInfo {
   table: string;
   op: "select" | "insert" | "upsert" | "update" | "delete";
   columns: string;
+  /** A select sent as a HEAD request (`{ head: true }`), which carries no body. */
+  head?: boolean;
+  /** The order asked for, in the order of the calls, as PostgREST writes it ("created_at.desc", "id.desc"); absent without one. */
+  orders?: string[];
 }
 
 type Filter = (row: Row) => boolean;
@@ -144,9 +154,9 @@ export function makeState(partial: Partial<MockState> = {}): MockState {
   };
 }
 
-interface Result {
+export interface Result {
   data: unknown;
-  error: { code: string; message: string } | null;
+  error: { code?: string; message: string; details?: string; hint?: string } | null;
   count?: number | null;
 }
 
@@ -352,7 +362,12 @@ class Builder implements PromiseLike<Result> {
   }
 
   private run(): Result {
-    this.options.onQuery?.({ table: this.table, op: this.op, columns: this.columns });
+    const info: QueryInfo = { table: this.table, op: this.op, columns: this.columns };
+    if (this.head) info.head = true;
+    if (this.orders.length > 0) info.orders = this.orders.map((o) => `${o.column}.${o.ascending ? "asc" : "desc"}`);
+    this.options.onQuery?.(info);
+    const forced = this.options.respond?.(info);
+    if (forced) return this.head && forced.error ? { data: null, error: { message: "" }, count: null } : forced;
     const cap = this.options.rowCap ?? 1000;
 
     if (this.op === "select") {
@@ -393,9 +408,12 @@ class Builder implements PromiseLike<Result> {
 
     if (this.op === "update") {
       const changed = this.matching();
+      // The plants_updated trigger stamps every row a statement targets with the one now() of its transaction.
+      const stamp = this.table === "plants" && changed.length > 0 ? nextTime() : null;
       for (const row of changed) {
         Object.assign(row, this.patch);
         if (this.table === "settings") row.updated_at = nextTime(); // the settings_updated trigger
+        if (stamp) row.updated_at = stamp;
       }
       return this.finish(this.returning ? changed.map((r) => this.project(r, this.columns, this.table)) : null);
     }

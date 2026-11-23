@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { List, Map as MapIcon, X } from "lucide-react";
 import { t } from "../../i18n";
 import {
+  isSearch,
   PLANT_SORTS,
   readStoredSort,
   type ListZoneChip,
@@ -135,7 +136,8 @@ interface CountProps {
 export function CountLine({ count, zones, zone, species, speciesId, query, onClear }: CountProps) {
   const chip = zone === null ? undefined : zones.find((c) => c.zone === zone);
   const picked = speciesId === null ? undefined : species.find((o) => o.id === speciesId);
-  const q = query.trim();
+  // Named only while it narrows the list: a query that folds to nothing is no search (filterPlants).
+  const q = isSearch(query) ? query.trim() : "";
   const narrowing = [chip && zoneLabel(chip), picked?.label, q && t.plants.searched(q)].filter((part): part is string => !!part);
   return (
     <div className="count-line">

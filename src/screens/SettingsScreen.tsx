@@ -36,7 +36,7 @@ import {
   loadUsage,
   loadWeatherSettings,
   loadZones,
-  recentZones,
+  siteZones,
   saveLang,
   saveWeatherSettings,
   saveZones,
@@ -577,7 +577,7 @@ function ZonesCard() {
         if (err instanceof SettingsUnavailable) setMissing(true);
         else setError(`${Z.loadFailed}: ${describeError(err)}`);
       });
-    Promise.all(SITES.map((site) => recentZones(site)))
+    Promise.all(SITES.map((site) => siteZones(site)))
       .then((lists) => {
         if (!active) return;
         const next = emptyZones();
@@ -717,7 +717,7 @@ const SHARE_TAP_MS = 1000;
 
 /** What the card says when a backup saved nothing: a refusal in its own words, any other failure with its reason. */
 function backupFailure(err: unknown): { kind: "warn" | "error"; text: string } {
-  if (err instanceof BackupRefused) return { kind: "warn", text: { notOwner: t.app.notOwner, empty: t.backup.empty, changed: t.backup.changed }[err.reason] };
+  if (err instanceof BackupRefused) return { kind: "warn", text: { notOwner: t.app.notOwner, empty: t.backup.empty, changed: t.backup.changed, session: t.backup.session }[err.reason] };
   return { kind: "error", text: t.backup.failed(describeError(err)) };
 }
 

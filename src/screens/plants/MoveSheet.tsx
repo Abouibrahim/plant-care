@@ -20,6 +20,8 @@ export interface MoveOutcome {
   failed: string[];
   /** The write's error in words; null when the write went through but some plants were no longer at the site. */
   error: string | null;
+  /** The table could not be read after the write was cut off: the plants named may have moved all the same. */
+  unread: boolean;
 }
 
 interface Props {
@@ -75,9 +77,10 @@ export function MoveSheet({ count, notShown, zones, busy, outcome, onPick, onClo
         ) : (
           outcome && (
             <Banner kind={outcome.error ? "error" : "warn"}>
-              {outcome.moved > 0 && <p>{t.plants.moved(outcome.moved, outcome.zone || t.plants.noZone)}</p>}
-              {/* The zone Try again writes, named as the toast names it, since the chip tapped may be forgotten after a pause. */}
-              <p>{t.plants.notMoved(outcome.failed.length, outcome.zone || t.plants.noZone, outcome.failed.join(", "))}</p>
+              {outcome.moved > 0 && <p>{t.plants.moved(outcome.moved, outcome.zone)}</p>}
+              {/* The zone Try again writes, named as the toast names it, since the chip tapped may be forgotten after a pause.
+                  A write cut off whose read-back failed too may have landed: the line then says "may not have moved". */}
+              <p>{(outcome.unread ? t.plants.maybeNotMoved : t.plants.notMoved)(outcome.failed.length, outcome.zone, outcome.failed.join(", "))}</p>
               {outcome.error && (
                 <div className="row between wrap">
                   <span className="grow">{outcome.error}</span>

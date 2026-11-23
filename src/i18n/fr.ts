@@ -581,9 +581,20 @@ export const fr: Strings = {
     newZone: "Nouvelle zone",
     move: "Déplacer",
     tryAgain: "Réessayer",
-    moved: (n, zone) => (n === 1 ? `1 plante déplacée vers ${zone}` : `${n} plantes déplacées vers ${zone}`),
-    notMoved: (n, zone, tags) =>
-      n === 1 ? `1 plante n'a pas pu être déplacée vers ${zone} : ${tags}` : `${n} plantes n'ont pas pu être déplacées vers ${zone} : ${tags}`,
+    moved: (n, zone) => {
+      if (!zone) return n === 1 ? "1 plante est maintenant sans zone" : `${n} plantes sont maintenant sans zone`;
+      return n === 1 ? `1 plante déplacée vers ${zone}` : `${n} plantes déplacées vers ${zone}`;
+    },
+    notMoved: (n, zone, tags) => {
+      if (!zone) return n === 1 ? `1 plante n'a pas pu être retirée de sa zone : ${tags}` : `${n} plantes n'ont pas pu être retirées de leur zone : ${tags}`;
+      return n === 1 ? `1 plante n'a pas pu être déplacée vers ${zone} : ${tags}` : `${n} plantes n'ont pas pu être déplacées vers ${zone} : ${tags}`;
+    },
+    maybeNotMoved: (n, zone, tags) => {
+      if (!zone) return n === 1 ? `1 plante est peut-être encore dans sa zone : ${tags}` : `${n} plantes sont peut-être encore dans leur zone : ${tags}`;
+      return n === 1
+        ? `1 plante n'a peut-être pas été déplacée vers ${zone} : ${tags}`
+        : `${n} plantes n'ont peut-être pas été déplacées vers ${zone} : ${tags}`;
+    },
     notBack: (n, tags) => (n === 1 ? `Pas revenue dans sa zone : ${tags}` : `Pas revenues dans leur zone : ${tags}`),
   },
 
@@ -869,6 +880,7 @@ export const fr: Strings = {
     shareFailed: "Le fichier n'a pas pu être partagé. Réessayez ou envoyez-le depuis Téléchargements.",
     empty: "Rien à sauvegarder.",
     changed: "Les données ont changé pendant la lecture. Réessayez.",
+    session: "Le téléphone n'a pas pu confirmer la connexion au compte : aucun fichier n'a été enregistré. Réessayez quand le réseau sera stable.",
     failed: (reason) => `La sauvegarde a échoué : ${reason}`,
   },
 

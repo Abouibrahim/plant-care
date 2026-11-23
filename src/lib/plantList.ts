@@ -46,20 +46,30 @@ export interface PlantFilter {
 // replace rows rather than edit them (none edits one today).
 const folded = new WeakMap<PlantListItem, string[]>();
 
-/** Tag, zone, the four names and the scientific name of a plant, folded (the same array each time for one plant object). */
+/** Tag, zone, the four names, the scientific name and the cultivar of a plant, folded (the same array each time for one plant object). */
 export function plantFields(plant: PlantListItem): string[] {
   let fields = folded.get(plant);
   if (!fields) {
     const names = plant.species?.common_names;
-    fields = [plant.tag, plant.zone, names?.en, names?.fr, names?.ar, names?.ar_latin, plant.species?.scientific_name].map((f) => foldText(f ?? ""));
+    const species = plant.species;
+    fields = [plant.tag, plant.zone, names?.en, names?.fr, names?.ar, names?.ar_latin, species?.scientific_name, species?.cultivar].map((f) => foldText(f ?? ""));
     folded.set(plant, fields);
   }
   return fields;
 }
 
+/** The query as the searches compare it. Folded, then trimmed: a vowel mark or tatweel typed after a space folds to nothing and leaves no space behind. */
+function foldQuery(q: string): string {
+  return foldText(q).trim();
+}
+
+/** Whether a query narrows anything: one that folds to nothing (blank, a lone vowel mark or tatweel) is no search. */
+export function isSearch(q: string): boolean {
+  return foldQuery(q) !== "";
+}
+
 export function filterPlants(plants: PlantListItem[], f: PlantFilter): PlantListItem[] {
-  // Folded, then trimmed: a vowel mark or tatweel typed after a space folds to nothing and leaves no space behind.
-  const q = foldText(f.q).trim();
+  const q = foldQuery(f.q);
   return plants.filter((p) => {
     if (f.site !== "all" && p.site !== f.site) return false;
     if (f.zone !== null && zoneKey(p.zone) !== f.zone) return false;
@@ -131,7 +141,18 @@ export function speciesOptions(plants: PlantListItem[], f: Pick<PlantFilter, "si
 /** A zone kept for a site, while a chip of that site carries it; All zones (null) otherwise, and with every site. */
 export function keptZone(plants: PlantListItem[], site: SiteChoice, zone: ZoneChoice): ZoneChoice {
   if (site === "all" || zone === null) return null;
-  return zoneChips(plants, site, null, { speciesId: null, q: "" }).some((c) => c.zone === zone) ? zone : null;
+  // The site has chips once one of its plants has a zone; a chip carries each zone key met, and No zone ("")
+  // when a plant has none. One pass that stops as soon as both are known, with no chip counted.
+  let zoned = false;
+  let met = false;
+  for (const p of plants) {
+    if (p.site !== site) continue;
+    const key = zoneKey(p.zone);
+    if (key) zoned = true;
+    if (key === zone) met = true;
+    if (zoned && met) return zone;
+  }
+  return null;
 }
 
 /** Whether a species has a plant under the site and zone, whatever the search; All species (null) always has. */
@@ -208,23 +229,33 @@ export function sortPlants(
   if (sort === "tag" || (sort === "due" && !ctx.due)) return out.sort(byTag);
   if (sort === "due") {
     const due = ctx.due;
-    const rank = (p: PlantListItem) => DUE_RANK[due?.get(p.id) ?? "none"] ?? 3;
+    const rank = (p: PlantListItem) => DUE_RANK[due?.get(p.id) ?? "none"];
     return out.sort((a, b) => rank(a) - rank(b) || byTag(a, b));
   }
   if (sort === "zone") {
+    // Each site's Settings list as a map from zone key to its first place in the list, built once for the sort.
+    const listedAt = new Map<Site, Map<string, number>>();
+    for (const site of SITES) {
+      const at = new Map<string, number>();
+      (ctx.listed?.[site] ?? []).forEach((name, index) => {
+        const key = zoneKey(name);
+        if (!at.has(key)) at.set(key, index);
+      });
+      listedAt.set(site, at);
+    }
+    // Each plant's place, worked out once and not on every comparison: its site, then
     // 0: listed (by index), 1: unlisted (A to Z), 2: no zone.
-    const place = (p: PlantListItem): [number, number, string] => {
+    const places = new Map<PlantListItem, [number, number, number, string]>();
+    for (const p of out) {
+      const site = SITES.indexOf(p.site);
       const key = zoneKey(p.zone);
-      if (!key) return [2, 0, ""];
-      const index = (ctx.listed?.[p.site] ?? []).findIndex((name) => zoneKey(name) === key);
-      return index >= 0 ? [0, index, key] : [1, 0, key];
-    };
+      const index = key ? listedAt.get(p.site)?.get(key) : undefined;
+      places.set(p, !key ? [site, 2, 0, ""] : index !== undefined ? [site, 0, index, key] : [site, 1, 0, key]);
+    }
     return out.sort((a, b) => {
-      const siteDiff = SITES.indexOf(a.site) - SITES.indexOf(b.site);
-      if (siteDiff) return siteDiff;
-      const pa = place(a);
-      const pb = place(b);
-      return pa[0] - pb[0] || pa[1] - pb[1] || pa[2].localeCompare(pb[2]) || byTag(a, b);
+      const pa = places.get(a)!;
+      const pb = places.get(b)!;
+      return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2] || pa[3].localeCompare(pb[3]) || byTag(a, b);
     });
   }
   return out;

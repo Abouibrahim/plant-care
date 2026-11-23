@@ -8,6 +8,7 @@ import {
   compareTags,
   filterPlants,
   foldText,
+  isSearch,
   keptTicks,
   keptZone,
   listAfterMove,
@@ -107,13 +108,39 @@ describe("filterPlants", () => {
     expect(filterPlants(both, { ...all, q: "pecher َ" })).toEqual([peach]);
     expect(filterPlants(both, { ...all, q: "خوخ ـ" })).toEqual([peach]);
   });
+  it("finds a cultivar, which the cards and the Species picker show", () => {
+    const chemlali = plant("OL-1", "farm", "Row 3", species("c", "Olea europaea", "Olive", "Chemlali"));
+    const chetoui = plant("OL-2", "farm", "Row 3", species("t", "Olea europaea", "Olive", "Chétoui"));
+    const both = [chemlali, chetoui];
+    expect(filterPlants(both, { ...all, q: "chemlali" })).toEqual([chemlali]);
+    expect(filterPlants(both, { ...all, q: "CHEM" })).toEqual([chemlali]);
+    expect(filterPlants(both, { ...all, q: "chetoui" })).toEqual([chetoui]);
+    expect(filterPlants(both, { ...all, q: "olive" })).toEqual(both);
+    // The chips and the picker count through the same rule.
+    expect(listState(both, null, { site: "farm", zone: null, speciesId: null, q: "chemlali" }).options.map((o) => `${o.label} (${o.count})`)).toEqual(["Olive 'Chemlali' (1)"]);
+  });
+});
+
+describe("isSearch", () => {
+  it("is a query that still holds something once folded and trimmed, as filterPlants reads it", () => {
+    expect(isSearch("ol")).toBe(true);
+    expect(isSearch(" ol ")).toBe(true);
+    expect(isSearch("")).toBe(false);
+    expect(isSearch("   ")).toBe(false);
+    // A lone vowel mark or tatweel folds to nothing: the list is not narrowed, so it is no search.
+    expect(isSearch("َ")).toBe(false);
+    expect(isSearch("ـ")).toBe(false);
+    expect(isSearch(" ـَ ")).toBe(false);
+    const p = plant("PE-9", "farm", "");
+    expect(filterPlants([p], { site: "all", zone: null, speciesId: null, q: "ـ" })).toEqual([p]);
+  });
 });
 
 describe("plantFields", () => {
   it("folds a plant's fields once and keeps them with the plant", () => {
-    const p = plant("PE-1", "farm", " Pond ", species("s", "Prunus persica", "Peach", "", { fr: "Pêcher", ar: "خَوخ", ar_latin: "Khoukh" }));
+    const p = plant("PE-1", "farm", " Pond ", species("s", "Prunus persica", "Peach", "Bénédicte", { fr: "Pêcher", ar: "خَوخ", ar_latin: "Khoukh" }));
     const fields = plantFields(p);
-    expect(fields).toEqual(["pe-1", " pond ", "peach", "pecher", "خوخ", "khoukh", "prunus persica"]);
+    expect(fields).toEqual(["pe-1", " pond ", "peach", "pecher", "خوخ", "khoukh", "prunus persica", "benedicte"]);
     expect(plantFields(p)).toBe(fields);
     // Another plant object, even one equal to it, is folded on its own.
     expect(plantFields({ ...p })).not.toBe(fields);
@@ -301,6 +328,33 @@ describe("sortPlants", () => {
     ];
     const out = sortPlants(list, "zone", { listed: { farm: ["Row 1", "Row 3"], backyard: [] }, due: null });
     expect(out.map((p) => p.tag)).toEqual(["e", "c", "d", "b", "a", "f"]);
+  });
+  it("sorts by zone in the Settings order whatever the spelling, ties on the tag, each site by its own list", () => {
+    const list = [
+      plant("OL-10", "farm", "Row 3"),
+      plant("OL-2", "farm", " row 3"),
+      plant("FIG-1", "farm", "Pond"),
+      plant("OL-3", "farm", "ROW 1"),
+      plant("OL-1", "farm", "Row 1"),
+      plant("AP-2", "farm", "barn"),
+      plant("AP-1", "farm", "Barn "),
+      plant("ZZ-1", "farm", "Annex"),
+      plant("NO-2", "farm", " "),
+      plant("NO-1", "farm", ""),
+      plant("BY-2", "backyard", "Row 3"),
+      plant("BY-1", "backyard", "Pond"),
+      plant("BY-3", "backyard", "Wall"),
+    ];
+    // The farm lists Row 3 before Row 1 (not A to Z), twice under two spellings: the first place counts.
+    // Pond is listed for the backyard alone, so it is an unlisted zone at the farm.
+    const listed = { farm: ["Row 3", "Row 1", "row 3 ", "Shed"], backyard: ["Wall", "Pond"] };
+    const out = sortPlants(list, "zone", { listed, due: null });
+    expect(out.map((p) => p.tag)).toEqual(["OL-2", "OL-10", "OL-1", "OL-3", "ZZ-1", "AP-1", "AP-2", "FIG-1", "NO-1", "NO-2", "BY-3", "BY-1", "BY-2"]);
+    // With no list read, every zone is unlisted: A to Z, then no zone.
+    expect(sortPlants(list, "zone", { listed: null, due: null }).map((p) => p.tag)).toEqual([
+      "ZZ-1", "AP-1", "AP-2", "FIG-1", "OL-1", "OL-3", "OL-2", "OL-10", "NO-1", "NO-2", "BY-1", "BY-2", "BY-3",
+    ]);
+    expect(list.map((p) => p.tag)[0]).toBe("OL-10");
   });
   it("sorts by what is due", () => {
     const list = [plant("a", "farm", ""), plant("b", "farm", ""), plant("c", "farm", ""), plant("d", "farm", ""), plant("e", "farm", "")];
@@ -513,6 +567,35 @@ describe("the Move's words", () => {
     expect(en.plants.notMoved(1, "Row 4", "OL-3")).toBe("1 plant could not be moved to Row 4: OL-3");
     expect(fr.plants.notMoved(3, "Row 4", "CH-1, CH-2, CT-2")).toBe("3 plantes n'ont pas pu être déplacées vers Row 4 : CH-1, CH-2, CT-2");
     expect(fr.plants.notMoved(1, "Row 4", "OL-3")).toBe("1 plante n'a pas pu être déplacée vers Row 4 : OL-3");
+  });
+
+  it("say the plants may not have moved when the table could not be read after a cut write", () => {
+    expect(en.plants.maybeNotMoved(3, "Row 4", "CH-1, CH-2, CT-2")).toBe("3 plants may not have moved to Row 4: CH-1, CH-2, CT-2");
+    expect(en.plants.maybeNotMoved(1, "Row 4", "OL-3")).toBe("1 plant may not have moved to Row 4: OL-3");
+    expect(fr.plants.maybeNotMoved(3, "Row 4", "CH-1, CH-2, CT-2")).toBe("3 plantes n'ont peut-être pas été déplacées vers Row 4 : CH-1, CH-2, CT-2");
+    expect(fr.plants.maybeNotMoved(1, "Row 4", "OL-3")).toBe("1 plante n'a peut-être pas été déplacée vers Row 4 : OL-3");
+  });
+
+  it("have sentences of their own for a move to No zone, which is passed as the empty zone", () => {
+    expect(en.plants.moved(3, "Row 4")).toBe("3 plants moved to Row 4");
+    expect(en.plants.moved(3, "")).toBe("3 plants now have no zone");
+    expect(en.plants.moved(1, "")).toBe("1 plant now has no zone");
+    expect(fr.plants.moved(3, "Row 4")).toBe("3 plantes déplacées vers Row 4");
+    expect(fr.plants.moved(3, "")).toBe("3 plantes sont maintenant sans zone");
+    expect(fr.plants.moved(1, "")).toBe("1 plante est maintenant sans zone");
+
+    expect(en.plants.notMoved(2, "", "OL-2, OL-3")).toBe("2 plants could not be taken out of their zone: OL-2, OL-3");
+    expect(en.plants.notMoved(1, "", "OL-3")).toBe("1 plant could not be taken out of its zone: OL-3");
+    expect(fr.plants.notMoved(2, "", "OL-2, OL-3")).toBe("2 plantes n'ont pas pu être retirées de leur zone : OL-2, OL-3");
+    expect(fr.plants.notMoved(1, "", "OL-3")).toBe("1 plante n'a pas pu être retirée de sa zone : OL-3");
+
+    expect(en.plants.maybeNotMoved(2, "", "OL-2, OL-3")).toBe("2 plants may still be in their zone: OL-2, OL-3");
+    expect(en.plants.maybeNotMoved(1, "", "OL-3")).toBe("1 plant may still be in its zone: OL-3");
+    expect(fr.plants.maybeNotMoved(2, "", "OL-2, OL-3")).toBe("2 plantes sont peut-être encore dans leur zone : OL-2, OL-3");
+    expect(fr.plants.maybeNotMoved(1, "", "OL-3")).toBe("1 plante est peut-être encore dans sa zone : OL-3");
+    for (const table of [en, fr]) {
+      for (const line of [table.plants.moved(2, ""), table.plants.notMoved(2, "", "X"), table.plants.maybeNotMoved(2, "", "X")]) expect(line).not.toContain(table.plants.noZone);
+    }
   });
 
   it("say one plant or several are not back in their zone", () => {

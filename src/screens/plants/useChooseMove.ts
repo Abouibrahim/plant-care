@@ -299,13 +299,23 @@ export function useChooseMove(input: ChooseMoveInput): ChooseMove {
       // Picks of one zone add up: a plant a first try moved stays counted after a second try cut off early.
       const { moved: movedIds, failed: failedIds } = pickTally(session.ids, session.last, picked, r.moved);
       if (r.moved.length > 0) landed(session, picked, movedIds);
+      // Nothing known to have moved, yet a write cut off may have landed, and a plant may have left the site:
+      // the list follows the table as soon as a read gets through (landed reads it again itself).
+      else if (r.error || failedIds.length > 0) readAgain();
       if (failedIds.length === 0) {
         setMoveSheet(null);
         return;
       }
       setMoveSheet({
         ...session,
-        last: { zone: picked, moved: movedIds.length, movedIds, failed: tagsOf(plants, failedIds), error: r.error ? describeError(r.error) : null },
+        last: {
+          zone: picked,
+          moved: movedIds.length,
+          movedIds,
+          failed: tagsOf(plants, failedIds),
+          error: r.error ? describeError(r.error) : null,
+          unread: r.unread,
+        },
       });
     } finally {
       // Whatever happens, so the sheet is never left locked.
@@ -325,7 +335,7 @@ export function useChooseMove(input: ChooseMoveInput): ChooseMove {
     setToast({
       id: nextToastId(),
       kind: "done",
-      message: t.plants.moved(movedIds.length, written || t.plants.noZone),
+      message: t.plants.moved(movedIds.length, written),
       undo: undoRecord(session, written, movedIds),
     });
   }

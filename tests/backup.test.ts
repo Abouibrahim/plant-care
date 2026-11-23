@@ -2,13 +2,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { en } from "../src/i18n/en";
 import { fr } from "../src/i18n/fr";
-import { resetState, sharedState, type QueryInfo } from "./mockdb";
+import { resetState, sharedState, type QueryInfo, type Result } from "./mockdb";
 
-const hooks: { onQuery?: (q: QueryInfo) => void } = {};
+/** What a test changes under the client: a hook on each query, an answer in place of the tables, and the session, which a test can drop. */
+const hooks: { onQuery?: (q: QueryInfo) => void; respond?: (q: QueryInfo) => Result | undefined; session: { user: { id: string } } | null } = { session: { user: { id: "u1" } } };
 
 vi.mock("../src/lib/supabase", async () => {
   const { makeDb, sharedState } = await import("./mockdb");
-  return { supabase: makeDb(sharedState, { onQuery: (q) => hooks.onQuery?.(q) }), PHOTOS_BUCKET: "photos", supabaseConfigured: true };
+  const db = makeDb(sharedState, { onQuery: (q) => hooks.onQuery?.(q), respond: (q) => hooks.respond?.(q) });
+  // auth.getSession as supabase-js answers it: the stored session, or none once a refresh failed on the network.
+  const auth = { getSession: async () => ({ data: { session: hooks.session }, error: null }) };
+  return { supabase: { ...db, auth }, PHOTOS_BUCKET: "photos", supabaseConfigured: true };
 });
 
 const { takeBackup, lastBackupLine, BackupRefused } = await import("../src/lib/backup");
@@ -29,6 +33,8 @@ function seed(tasks = 3): void {
 beforeEach(() => {
   resetState(sharedState);
   hooks.onQuery = undefined;
+  hooks.respond = undefined;
+  hooks.session = { user: { id: "u1" } };
 });
 
 describe("takeBackup", () => {
@@ -43,17 +49,36 @@ describe("takeBackup", () => {
     expect(Object.keys(file.tables)).toEqual(BACKUP_TABLES.map((x) => x.name));
   });
 
-  it("never reads push_subscriptions or owners", async () => {
-    seed();
-    const tables: string[] = [];
+  it("reads each table in the order of its key, on every page, so that a page never repeats or drops a row", async () => {
+    seed(1200);
+    const orders = new Map<string, string[][]>();
     hooks.onQuery = (q) => {
-      if (q.table !== "owners") tables.push(q.table);
+      if (q.columns === "*") orders.set(q.table, [...(orders.get(q.table) ?? []), q.orders ?? []]);
     };
+    await takeBackup(() => {});
+    expect(Object.fromEntries(orders)).toEqual({
+      species: [["id.asc"]],
+      plants: [["id.asc"]],
+      photos: [["id.asc"]],
+      tasks: [["id.asc"], ["id.asc"]],
+      questions: [["id.asc"]],
+      planting_checks: [["id.asc"]],
+      settings: [["key.asc"]],
+      weather_days: [["day.asc"]],
+    });
+  });
+
+  it("holds neither push_subscriptions nor owners, never reads the first, and reads owners for the owner check alone", async () => {
+    seed();
+    const queries: QueryInfo[] = [];
+    hooks.onQuery = (q) => queries.push({ ...q });
     const { file } = await takeBackup(() => {});
-    expect(Object.keys(file.tables)).not.toContain("push_subscriptions");
-    expect(Object.keys(file.tables)).not.toContain("owners");
-    expect(Object.keys(file.counts)).not.toContain("push_subscriptions");
-    expect(tables).not.toContain("push_subscriptions");
+    const names = BACKUP_TABLES.map((x) => x.name);
+    expect(Object.keys(file.tables)).toEqual(names);
+    expect(Object.keys(file.counts)).toEqual(names);
+    expect(queries.filter((q) => q.table === "push_subscriptions")).toEqual([]);
+    // isOwner's one read of the account's own row.
+    expect(queries.filter((q) => q.table === "owners")).toEqual([{ table: "owners", op: "select", columns: "user_id" }]);
   });
 
   it("refuses when a row went between the counts", async () => {
@@ -92,6 +117,93 @@ describe("takeBackup", () => {
     await expect(takeBackup(() => {})).rejects.toMatchObject({ reason: "notOwner" });
     sharedState.owners.push({ user_id: "u1" });
     await expect(takeBackup(() => {})).resolves.toBeTruthy();
+  });
+
+  // Production's state: the owners table was never created there, so the read answers an error and isOwner() says null.
+  it("goes on when the owners read fails, and when it throws", async () => {
+    seed();
+    hooks.respond = (q) => (q.table === "owners" ? { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.owners' in the schema cache" } } : undefined);
+    const failed = await takeBackup(() => {});
+    expect(failed.file.tables.plants).toHaveLength(1);
+    expect(failed.rows).toBe(1 + 1 + 3 + 1 + 1);
+
+    hooks.respond = undefined;
+    hooks.onQuery = (q) => {
+      if (q.table === "owners") throw new Error("network down");
+    };
+    const thrown = await takeBackup(() => {});
+    expect(thrown.file.tables.plants).toHaveLength(1);
+    expect(thrown.rows).toBe(1 + 1 + 3 + 1 + 1);
+  });
+
+  it("refuses when the session is lost part way, though the later tables then read as empty and their counts agree", async () => {
+    seed();
+    sharedState.photos.push({ id: "ph1", plant_id: "p1", storage_path: "p1/1.jpg" });
+    // From the first photos request on there is no session: the requests go out under the public key, and the
+    // policies hide every row, so each later table reads 0, 0, 0.
+    hooks.onQuery = (q) => {
+      if (q.table !== "photos" || hooks.session === null) return;
+      hooks.session = null;
+      for (const table of ["photos", "tasks", "settings", "weather_days"] as const) sharedState[table].length = 0;
+    };
+    await expect(takeBackup(() => {})).rejects.toMatchObject({ name: "BackupRefused", reason: "session" });
+  });
+
+  it("refuses with no session at the start, before any table is read", async () => {
+    seed();
+    hooks.session = null;
+    const queries: QueryInfo[] = [];
+    hooks.onQuery = (q) => queries.push({ ...q });
+    await expect(takeBackup(() => {})).rejects.toMatchObject({ name: "BackupRefused", reason: "session" });
+    expect(queries).toEqual([]);
+  });
+
+  it("refuses when another account is signed in by the end of a table", async () => {
+    seed();
+    hooks.onQuery = (q) => {
+      if (q.table === "tasks") hooks.session = { user: { id: "u2" } };
+    };
+    await expect(takeBackup(() => {})).rejects.toMatchObject({ name: "BackupRefused", reason: "session" });
+  });
+
+  it("saves no file whose rows the restore's own check would refuse: a plant added after plants was read, with its task", async () => {
+    seed();
+    let added = false;
+    hooks.onQuery = (q) => {
+      if (q.table !== "photos" || added) return;
+      added = true;
+      sharedState.plants.push({ id: "p2", species_id: "sp1", tag: "T2", site: "farm", zone: "" });
+      sharedState.tasks.push({ id: "t-p2", plant_id: "p2", rule_key: "x", due_on: "2026-11-14" });
+    };
+    await expect(takeBackup(() => {})).rejects.toMatchObject({ name: "BackupRefused", reason: "changed" });
+  });
+
+  it("counts with a request that can carry its failure's reason: one key of at most one row, never a HEAD", async () => {
+    seed();
+    const counts: QueryInfo[] = [];
+    hooks.onQuery = (q) => {
+      if (q.columns !== "*" && q.table !== "owners") counts.push({ ...q });
+    };
+    await takeBackup(() => {});
+    expect(counts).toEqual(BACKUP_TABLES.flatMap(({ name, key }) => [{ table: name, op: "select", columns: key }, { table: name, op: "select", columns: key }]));
+  });
+
+  it("rejects with the reason of a failed count", async () => {
+    seed();
+    hooks.respond = (q) => (q.table === "species" ? { data: null, error: { code: "42501", message: "permission denied for table species" } } : undefined);
+    await expect(takeBackup(() => {})).rejects.toThrow("permission denied for table species");
+  });
+
+  it("rejects when a count comes back missing, rather than reading it as 0", async () => {
+    seed();
+    hooks.respond = (q) => (q.table === "species" && q.columns !== "*" ? { data: [], error: null, count: null } : undefined);
+    const failure = await takeBackup(() => {}).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(BackupRefused);
+    expect((failure as Error).message).toBe(en.errors.noData);
   });
 
   it("refuses an empty garden", async () => {

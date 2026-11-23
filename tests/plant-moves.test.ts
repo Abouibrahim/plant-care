@@ -1,5 +1,5 @@
 // The paged readers of the Plants list and the zone move with its Undo (src/lib/db.ts) against the in-memory tables.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetState, sharedState, type QueryInfo, type Row } from "./mockdb";
 
 const hooks: { onQuery?: (q: QueryInfo) => void } = {};
@@ -9,7 +9,7 @@ vi.mock("../src/lib/supabase", async () => {
   return { supabase: makeDb(sharedState, { onQuery: (q) => hooks.onQuery?.(q) }), PHOTOS_BUCKET: "photos", supabaseConfigured: true };
 });
 
-const { listPlants, newestPhotos, listPlantSpots, speciesPlantCounts, listDueMarks, moveToZone, undoMove } = await import("../src/lib/db");
+const { listPlants, newestPhotos, listPlantSpots, speciesPlantCounts, listDueMarks, siteZones, moveToZone, undoMove } = await import("../src/lib/db");
 
 const pad = (n: number) => String(n).padStart(5, "0");
 
@@ -44,6 +44,21 @@ beforeEach(() => {
   resetState(sharedState);
   hooks.onQuery = undefined;
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** The order of every read of a table made while `run` runs, one entry per request. */
+async function ordersOf(table: string, run: () => Promise<unknown>): Promise<string[][]> {
+  const seen: string[][] = [];
+  hooks.onQuery = (q) => {
+    if (q.table === table && q.op === "select") seen.push(q.orders ?? []);
+  };
+  await run();
+  hooks.onQuery = undefined;
+  return seen;
+}
 
 describe("the paged readers", () => {
   it("listPlants returns every plant newest first, with only four fields of the species", async () => {
@@ -104,6 +119,73 @@ describe("the paged readers", () => {
     expect(marks).toHaveLength(1100);
     expect(Object.keys(marks[0]).sort()).toEqual(["due_on", "id", "plant_id", "title", "type", "window_end"]);
     expect(marks.some((m) => m.id === "late" || m.id === "done")).toBe(false);
+    expect(new Set(marks.map((m) => m.id)).size).toBe(1100);
+  });
+
+  // PostgREST pages with LIMIT and OFFSET, and Postgres promises no order among rows that tie: an order that
+  // did not end on the id could repeat or drop rows at row 1,000 (hundreds of tasks share a due date). The
+  // in-memory tables keep tied rows in place, so the order itself is pinned, on every request of each reader.
+  it("every paged reader ends its order on the id, on each page", async () => {
+    addSpecies();
+    addPlants(1201);
+    for (let i = 0; i < 1001; i += 1) {
+      sharedState.photos.push({ id: `photo-${pad(i)}`, plant_id: "plant-00000", storage_path: `x/${i}.jpg`, taken_at: "2026-06-01T00:00:00.000Z" });
+      sharedState.tasks.push({ id: `task-${pad(i)}`, plant_id: "plant-00000", type: "water", title: "Water", instruction: "", due_on: "2026-11-01", window_end: null, status: "pending", rule_key: `k${i}` });
+    }
+    expect(await ordersOf("plants", listPlants)).toEqual([
+      ["created_at.desc", "id.desc"],
+      ["created_at.desc", "id.desc"],
+    ]);
+    expect(await ordersOf("photos", newestPhotos)).toEqual([
+      ["taken_at.desc", "id.desc"],
+      ["taken_at.desc", "id.desc"],
+    ]);
+    expect(await ordersOf("tasks", () => listDueMarks("2026-11-13"))).toEqual([
+      ["due_on.asc", "id.asc"],
+      ["due_on.asc", "id.asc"],
+    ]);
+    expect(await ordersOf("plants", listPlantSpots)).toEqual([["id.asc"], ["id.asc"]]);
+    expect(await ordersOf("plants", speciesPlantCounts)).toEqual([["id.asc"], ["id.asc"]]);
+    expect(await ordersOf("plants", () => siteZones("farm"))).toEqual([
+      ["updated_at.desc", "id.desc"],
+      ["updated_at.desc", "id.desc"],
+    ]);
+  });
+});
+
+describe("siteZones", () => {
+  /** 150 farm plants, oldest change first: 5 in Old well, 14 in Hedge, 15 in Nursery and 116 in Row 1. */
+  function farm150(): void {
+    addPlants(150, (i) => ({
+      zone: i < 5 ? "Old well" : i % 10 === 0 ? "Hedge" : i % 10 === 5 ? "Nursery" : "Row 1",
+      updated_at: new Date(Date.UTC(2025, 0, 1) + i * 1000).toISOString(),
+    }));
+  }
+
+  it("still names every zone of the site after 116 plants moved to a new one, the zone used last first", async () => {
+    addSpecies();
+    farm150();
+    sharedState.plants.push({ id: "by-1", species_id: "sp1", tag: "BY-1", site: "backyard", zone: "Wall", updated_at: "2025-06-01T00:00:00.000Z" });
+    expect(await siteZones("farm")).toEqual(["Row 1", "Nursery", "Hedge", "Old well"]);
+    const row1 = sharedState.plants.filter((p) => p.zone === "Row 1").map((p) => p.id as string);
+    expect(row1).toHaveLength(116);
+    const r = await moveToZone(row1, "farm", "Row 3");
+    expect(r.moved).toHaveLength(116);
+    expect(await siteZones("farm")).toEqual(["Row 3", "Nursery", "Hedge", "Old well"]);
+    expect(await siteZones("backyard")).toEqual(["Wall"]);
+  });
+
+  it("reads the zone column alone, of every plant past 1,000, and keeps for a zone the spelling changed last", async () => {
+    addSpecies();
+    addPlants(1100, (i) => ({
+      // The plant changed longest ago is alone in its zone; the two newest spell one zone two ways.
+      zone: i === 0 ? "Old well" : i === 1099 ? " row 3 " : i === 1098 ? "Row 3" : i % 2 ? "" : "Pond",
+      updated_at: new Date(Date.UTC(2025, 0, 1) + i * 1000).toISOString(),
+    }));
+    const columns: string[] = [];
+    hooks.onQuery = (q) => columns.push(q.columns);
+    expect(await siteZones("farm")).toEqual(["row 3", "Pond", "Old well"]);
+    expect(columns).toEqual(["zone", "zone"]);
   });
 });
 
@@ -155,10 +237,115 @@ describe("moveToZone", () => {
     const r = await moveToZone(ids, "farm", "Row 1");
     expect(r.error?.message).toBe("cut");
     expect(r.moved.sort()).toEqual(ids.slice(0, 100));
+    expect(r.unread).toBe(true);
+  });
+
+  it("says the table went unread when a write is cut off and the read-back fails too, though the write landed", async () => {
+    addSpecies();
+    addPlants(3, () => ({ zone: "Row 1" }));
+    hooks.onQuery = (q) => {
+      if (q.op === "update") {
+        // The write lands and its reply is lost, as a write cut at 8 s may.
+        for (const p of sharedState.plants) p.zone = "Row 9";
+        throw new Error("TimeoutError: signal timed out");
+      }
+      throw new Error("Failed to fetch");
+    };
+    const r = await moveToZone(["plant-00000", "plant-00001", "plant-00002"], "farm", "Row 9");
+    expect(r.moved).toEqual([]);
+    expect(r.error?.message).toBe("TimeoutError: signal timed out");
+    expect(r.unread).toBe(true);
+  });
+
+  it("knows what moved when a cut-off write is followed by a read-back that works, and when nothing fails", async () => {
+    addSpecies();
+    addPlants(3, () => ({ zone: "Row 1" }));
+    const ids = ["plant-00000", "plant-00001", "plant-00002"];
+    hooks.onQuery = (q) => {
+      if (q.op !== "update") return;
+      sharedState.plants[0].zone = "Row 9";
+      throw new Error("TimeoutError: signal timed out");
+    };
+    const cut = await moveToZone(ids, "farm", "Row 9");
+    expect(cut.moved).toEqual(["plant-00000"]);
+    expect(cut.error?.message).toBe("TimeoutError: signal timed out");
+    expect(cut.unread).toBe(false);
+    hooks.onQuery = undefined;
+    const fine = await moveToZone(ids, "farm", "Row 9");
+    expect(fine).toEqual({ moved: ids, error: null, unread: false });
+  });
+
+  it("bounds its write and its read-back with the 8 s signal: under a signal already aborted nothing is written or read", async () => {
+    addSpecies();
+    addPlants(3, () => ({ zone: "Row 1" }));
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+    const ops: string[] = [];
+    hooks.onQuery = (q) => ops.push(q.op);
+    const r = await moveToZone(["plant-00000", "plant-00001", "plant-00002"], "farm", "Row 9");
+    // The write is refused by its signal, and so is the read-back: neither reaches the tables.
+    expect(r.error?.message).toContain("AbortError");
+    expect(r.moved).toEqual([]);
+    expect(r.unread).toBe(true);
+    expect(ops).toEqual([]);
+    expect(sharedState.plants.map((p) => p.zone)).toEqual(["Row 1", "Row 1", "Row 1"]);
+    expect(timeout.mock.calls).toEqual([[8000], [8000]]);
   });
 });
 
 describe("undoMove", () => {
+  it("sends 100 ids to a write for each previous zone, and reads nothing when every plant went back", async () => {
+    addSpecies();
+    addPlants(280, (i) => ({ zone: i < 250 ? "A" : " b " }));
+    const previous = sharedState.plants.map((p) => ({ id: p.id as string, zone: p.zone as string }));
+    await moveToZone(previous.map((p) => p.id), "farm", "Block A");
+    expect(sharedState.plants.every((p) => p.zone === "Block A")).toBe(true);
+    const ops: string[] = [];
+    hooks.onQuery = (q) => ops.push(q.op);
+    const r = await undoMove(previous, "farm", "Block A");
+    expect(r.error).toBeNull();
+    expect(r.moved).toHaveLength(280);
+    // 100 + 100 + 50 of A, then the 30 of ' b '.
+    expect(ops).toEqual(["update", "update", "update", "update"]);
+    expect(sharedState.plants.slice(0, 250).every((p) => p.zone === "A")).toBe(true);
+    expect(sharedState.plants.slice(250).every((p) => p.zone === " b ")).toBe(true);
+  });
+
+  it("bounds its writes and its reads with the 8 s signal: under a signal already aborted nothing is written or read", async () => {
+    addSpecies();
+    addPlants(3, (i) => ({ zone: i === 0 ? "Row 1" : "Row 2" }));
+    const previous = sharedState.plants.map((p) => ({ id: p.id as string, zone: p.zone as string }));
+    await moveToZone(previous.map((p) => p.id), "farm", "Pond");
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+    const ops: string[] = [];
+    hooks.onQuery = (q) => ops.push(q.op);
+    const r = await undoMove(previous, "farm", "Pond");
+    expect(r.error?.message).toContain("AbortError");
+    expect(r.moved).toEqual([]);
+    expect(r.unread).toBe(true);
+    expect(ops).toEqual([]);
+    expect(sharedState.plants.map((p) => p.zone)).toEqual(["Pond", "Pond", "Pond"]);
+    expect(timeout.mock.calls).toEqual([[8000], [8000]]);
+  });
+
+  it("bounds the read of the plants its guard passed over", async () => {
+    addSpecies();
+    addPlants(2, () => ({ zone: "Row 1" }));
+    const previous = sharedState.plants.map((p) => ({ id: p.id as string, zone: p.zone as string }));
+    await moveToZone(previous.map((p) => p.id), "farm", "Pond");
+    sharedState.plants[1].zone = "Row 7"; // moved elsewhere since: the guard passes it over, and it is read
+    const live = AbortSignal.timeout.bind(AbortSignal);
+    let calls = 0;
+    // The write goes through under a live signal; the read after it gets one already aborted.
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      calls += 1;
+      return calls === 1 ? live(ms) : AbortSignal.abort();
+    });
+    const r = await undoMove(previous, "farm", "Pond");
+    expect(calls).toBe(2);
+    expect(r.error?.message).toContain("AbortError");
+    expect(r.moved).toEqual(["plant-00000"]);
+  });
+
   it("puts each plant back in its own zone and leaves alone a plant moved elsewhere since", async () => {
     addSpecies();
     addPlants(4, (i) => ({ zone: i < 2 ? "Row 1" : "Row 2" }));

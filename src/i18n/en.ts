@@ -607,10 +607,21 @@ export const en = {
     newZone: "New zone",
     move: "Move",
     tryAgain: "Try again",
-    moved: (n: number, zone: string) => (n === 1 ? `1 plant moved to ${zone}` : `${n} plants moved to ${zone}`),
+    /** `zone` is the zone written; "" is a move to No zone, which has sentences of its own in these three. */
+    moved: (n: number, zone: string) => {
+      if (!zone) return n === 1 ? "1 plant now has no zone" : `${n} plants now have no zone`;
+      return n === 1 ? `1 plant moved to ${zone}` : `${n} plants moved to ${zone}`;
+    },
     /** The zone Try again writes, as `moved` names it. */
-    notMoved: (n: number, zone: string, tags: string) =>
-      n === 1 ? `1 plant could not be moved to ${zone}: ${tags}` : `${n} plants could not be moved to ${zone}: ${tags}`,
+    notMoved: (n: number, zone: string, tags: string) => {
+      if (!zone) return n === 1 ? `1 plant could not be taken out of its zone: ${tags}` : `${n} plants could not be taken out of their zone: ${tags}`;
+      return n === 1 ? `1 plant could not be moved to ${zone}: ${tags}` : `${n} plants could not be moved to ${zone}: ${tags}`;
+    },
+    /** In place of `notMoved` when the write was cut off and the table could not be read after it: the write may have landed. */
+    maybeNotMoved: (n: number, zone: string, tags: string) => {
+      if (!zone) return n === 1 ? `1 plant may still be in its zone: ${tags}` : `${n} plants may still be in their zone: ${tags}`;
+      return n === 1 ? `1 plant may not have moved to ${zone}: ${tags}` : `${n} plants may not have moved to ${zone}: ${tags}`;
+    },
     notBack: (n: number, tags: string) => (n === 1 ? `Not back in its zone: ${tags}` : `Not back in their zone: ${tags}`),
   },
 
@@ -911,6 +922,8 @@ export const en = {
     shareFailed: "The file could not be shared. Try again, or send it from Downloads.",
     empty: "Nothing to back up.",
     changed: "The data changed while it was read. Try again.",
+    /** No session, or another account's, before a table or after it: its rows may have been hidden, so nothing is saved. */
+    session: "The phone could not confirm the sign-in, so no file was saved. Try again once the connection is steady.",
     failed: (reason: string) => `The backup failed: ${reason}`,
   },
 
