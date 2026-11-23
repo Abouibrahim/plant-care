@@ -5,6 +5,8 @@ import { forgetCachedPhotos, readCachedPhoto, storeCachedPhoto, thumbPath } from
 import { DERJA_KEY, readCorrections, readSpeciesWords, readWords, speciesWordsKey, withCorrection, withoutCorrection, WORDS_KEY } from "./derja";
 import { problemResult, topCause } from "./diagnosis";
 import { tagIdRange } from "./map";
+import type { BackupRow, BackupTable } from "./backupFile";
+import { WRITE_TIMEOUT_MS } from "./offline";
 import { parseDailyRecord, parseDailyStart } from "./record";
 import { parseLedger } from "./usage";
 import { weatherSettings, type SprayTreatment } from "./weather";
@@ -22,12 +24,14 @@ import {
   type CheckSummary,
   type DailyRecord,
   type DailyStart,
+  type DueMark,
   type JournalEntry,
   type LatestPhoto,
   type Photo,
   type PhotoInsert,
   type Plant,
   type PlantInsert,
+  type PlantListItem,
   type PlantingCheckRow,
   type PlantWithSpecies,
   type Question,
@@ -61,11 +65,33 @@ function optional<T>(r: Result<T>): T | null {
   return r.data ?? null;
 }
 
+const PAGE = 1000;
+
+/** Reads a table a page of 1,000 at a time until a page comes back short; the caller's order must end on a unique column. */
+async function readPages<T>(page: (from: number, to: number) => PromiseLike<Result<unknown>>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = must(await page(from, from + PAGE - 1)) as T[];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
+}
+
 // ---- plants -----------------------------------------------------------------
 
-export async function listPlants(): Promise<PlantWithSpecies[]> {
-  const r = await supabase.from("plants").select("*, species(*)").order("created_at", { ascending: false });
-  return must(r) as unknown as PlantWithSpecies[];
+/**
+ * Every plant with the names of its species (not the profile), newest first. PostgREST answers at most
+ * 1,000 rows a request, so the read pages; the order ends on `id` so a page boundary never repeats or drops a row.
+ */
+export async function listPlants(): Promise<PlantListItem[]> {
+  return readPages<PlantListItem>((from, to) =>
+    supabase
+      .from("plants")
+      .select("*, species(id, scientific_name, cultivar, common_names)")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  );
 }
 
 export async function getPlant(id: string): Promise<PlantWithSpecies | null> {
@@ -99,8 +125,116 @@ export type PlantSpot = Pick<Plant, "id" | "tag" | "site" | "lat" | "lng">;
 
 /** Every plant's position, for the dots the position sheet places a tree against (no species profiles). */
 export async function listPlantSpots(): Promise<PlantSpot[]> {
-  const r = await supabase.from("plants").select("id, tag, site, lat, lng");
-  return must(r) as PlantSpot[];
+  return readPages<PlantSpot>((from, to) => supabase.from("plants").select("id, tag, site, lat, lng").order("id", { ascending: true }).range(from, to));
+}
+
+// ---- moving plants between zones --------------------------------------------
+
+const MOVE_CHUNK = 100;
+
+export interface MoveResult {
+  /** The ids that now hold the wanted zone (for an undo: that are back in their own). */
+  moved: string[];
+  /** The failure that may have left plants out of `moved`: a write cut off, or for an undo the read of the plants its guard passed over. */
+  error: Error | null;
+}
+
+function chunks<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += MOVE_CHUNK) out.push(items.slice(i, i + MOVE_CHUNK));
+  return out;
+}
+
+function asError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
+}
+
+interface ZoneRow {
+  id: string;
+  site: string;
+  zone: string;
+}
+
+/** Each id's site and zone as the table holds them now, or the read's own error when it fails. */
+async function readZones(ids: string[]): Promise<ZoneRow[] | Error> {
+  try {
+    const rows: ZoneRow[] = [];
+    for (const chunk of chunks(ids)) {
+      const r = await supabase.from("plants").select("id, site, zone").in("id", chunk).abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS));
+      rows.push(...(must(r) as ZoneRow[]));
+    }
+    return rows;
+  } catch (err) {
+    return asError(err);
+  }
+}
+
+/**
+ * Puts plants of one site in a zone, 100 ids to a write; a plant of the other site is left alone. At the first
+ * failure it stops and reads the plants back, so a chunk that landed before the cut still counts as moved.
+ */
+export async function moveToZone(ids: string[], site: Site, zone: string): Promise<MoveResult> {
+  const wanted = zone.trim();
+  const all = [...new Set(ids)];
+  const moved: string[] = [];
+  try {
+    for (const chunk of chunks(all)) {
+      const r = await supabase.from("plants").update({ zone: wanted }).in("id", chunk).eq("site", site).select("id").abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS));
+      moved.push(...(must(r) as Array<{ id: string }>).map((row) => row.id));
+    }
+    return { moved, error: null };
+  } catch (err) {
+    const rows = await readZones(all);
+    if (rows instanceof Error) return { moved, error: asError(err) };
+    return { moved: rows.filter((row) => row.site === site && row.zone === wanted).map((row) => row.id), error: asError(err) };
+  }
+}
+
+/**
+ * Undo of a move: each plant goes back to the zone it had, but only while it still holds the zone the move wrote,
+ * so a plant moved elsewhere since stays where it is. A zone comes back with its exact spelling. `zone` is the one
+ * the move was given: the guard trims it as moveToZone trimmed it before writing.
+ *
+ * Safe to run again after a failure: a plant the guard passes over is read, and one already back at the site (an
+ * earlier Undo that landed and lost its reply) counts as back. When that read fails, its error is returned and
+ * those plants stay out of `moved`, as after a failed write.
+ */
+export async function undoMove(previous: Array<{ id: string; zone: string }>, site: Site, zone: string): Promise<MoveResult> {
+  const written = zone.trim();
+  const before = new Map(previous.map((p) => [p.id, p.zone]));
+  const isBack = (row: ZoneRow) => row.site === site && row.zone === before.get(row.id);
+  const groups = new Map<string, string[]>();
+  for (const [id, zoneBefore] of before) {
+    const list = groups.get(zoneBefore);
+    if (list) list.push(id);
+    else groups.set(zoneBefore, [id]);
+  }
+  const moved: string[] = [];
+  try {
+    for (const [zoneBefore, groupIds] of groups) {
+      for (const chunk of chunks(groupIds)) {
+        const r = await supabase
+          .from("plants")
+          .update({ zone: zoneBefore })
+          .in("id", chunk)
+          .eq("site", site)
+          .eq("zone", written)
+          .select("id")
+          .abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS));
+        moved.push(...(must(r) as Array<{ id: string }>).map((row) => row.id));
+      }
+    }
+  } catch (err) {
+    const rows = await readZones([...before.keys()]);
+    if (rows instanceof Error) return { moved, error: asError(err) };
+    return { moved: rows.filter(isBack).map((row) => row.id), error: asError(err) };
+  }
+  const matched = new Set(moved);
+  const passedOver = [...before.keys()].filter((id) => !matched.has(id));
+  if (passedOver.length === 0) return { moved, error: null };
+  const rows = await readZones(passedOver);
+  if (rows instanceof Error) return { moved, error: rows };
+  return { moved: [...moved, ...rows.filter(isBack).map((row) => row.id)], error: null };
 }
 
 /**
@@ -216,19 +350,21 @@ export async function removePhotoObject(storagePath: string): Promise<void> {
 }
 
 /**
- * The newest photo of each plant in the list, keyed by plant id: the three columns a tile needs,
- * not the rows' `ai_result` (an identification or a diagnosis each), which would grow the read with
- * every photo taken.
+ * The newest photo of each plant, keyed by plant id: the three columns a tile needs, not the rows'
+ * `ai_result` (an identification or a diagnosis each), which would grow the read with every photo
+ * taken. It pages over every photo, newest first, and keeps the first of each plant.
  */
-export async function latestPhotos(plantIds: string[]): Promise<Map<string, LatestPhoto>> {
+export async function newestPhotos(): Promise<Map<string, LatestPhoto>> {
   const map = new Map<string, LatestPhoto>();
-  if (plantIds.length === 0) return map;
-  const r = await supabase
-    .from("photos")
-    .select("plant_id, storage_path, taken_at")
-    .in("plant_id", plantIds)
-    .order("taken_at", { ascending: false });
-  for (const photo of must(r) as LatestPhoto[]) {
+  const rows = await readPages<LatestPhoto>((from, to) =>
+    supabase
+      .from("photos")
+      .select("plant_id, storage_path, taken_at")
+      .order("taken_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  );
+  for (const photo of rows) {
     if (!map.has(photo.plant_id)) map.set(photo.plant_id, photo);
   }
   return map;
@@ -396,9 +532,9 @@ export async function getSpecies(id: string): Promise<Species | null> {
 
 /** Row count per species id, for the library cards. */
 export async function speciesPlantCounts(): Promise<Map<string, number>> {
-  const r = await supabase.from("plants").select("species_id");
+  const rows = await readPages<{ species_id: string }>((from, to) => supabase.from("plants").select("species_id").order("id", { ascending: true }).range(from, to));
   const counts = new Map<string, number>();
-  for (const { species_id } of must(r) as Array<{ species_id: string }>) {
+  for (const { species_id } of rows) {
     counts.set(species_id, (counts.get(species_id) ?? 0) + 1);
   }
   return counts;
@@ -484,6 +620,20 @@ export async function listDueTasks(untilIso: string): Promise<TaskWithPlant[]> {
     .order("due_on", { ascending: true })
     .order("created_at", { ascending: true });
   return must(r) as unknown as TaskWithPlant[];
+}
+
+/** The six columns the map's pins and the "What is due" sort need of each pending task due on or before a day. */
+export async function listDueMarks(todayIso: string): Promise<DueMark[]> {
+  return readPages<DueMark>((from, to) =>
+    supabase
+      .from("tasks")
+      .select("id, plant_id, type, title, due_on, window_end")
+      .eq("status", "pending")
+      .lte("due_on", todayIso)
+      .order("due_on", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 /** A plant's next pending tasks, earliest first. */
@@ -1048,8 +1198,6 @@ export async function isOwner(): Promise<boolean | null> {
 // The CSV exports (Settings) read whole tables. PostgREST answers at most 1,000 rows per request,
 // so the readers page through with range(); a single year of waterings passes that mark.
 
-const PAGE = 1000;
-
 /** Every plant with its species, oldest first, for the plants CSV. */
 export async function listAllPlants(): Promise<PlantWithSpecies[]> {
   const out: PlantWithSpecies[] = [];
@@ -1083,6 +1231,31 @@ export async function listAllTasks(): Promise<TaskWithPlant[]> {
   }
 }
 
+// ---- backup -----------------------------------------------------------------
+// The backup reads every row of eight tables (Phase 19), by key, so that a page never repeats or drops a row.
+
+const BACKUP_PAGE_TIMEOUT_MS = 30_000;
+
+/** The rows a table holds now. */
+export async function countRows(table: BackupTable): Promise<number> {
+  const r = await supabase.from(table).select("*", { count: "exact", head: true }).abortSignal(AbortSignal.timeout(BACKUP_PAGE_TIMEOUT_MS));
+  if (r.error) throw new Error(r.error.message);
+  return r.count ?? 0;
+}
+
+/** Every row of a table, 1,000 at a time in key order, each page bounded to 30 s; `onRows` hears the running total. */
+export async function readWholeTable(table: BackupTable, key: "id" | "key" | "day", onRows: (n: number) => void): Promise<BackupRow[]> {
+  const out: BackupRow[] = [];
+  for (;;) {
+    let q = supabase.from(table).select("*").order(key, { ascending: true });
+    const last = out[out.length - 1];
+    if (last) q = q.gt(key, last[key] as string);
+    const rows = must(await q.limit(PAGE).abortSignal(AbortSignal.timeout(BACKUP_PAGE_TIMEOUT_MS))) as BackupRow[];
+    out.push(...rows);
+    onRows(out.length);
+    if (rows.length < PAGE) return out;
+  }
+}
 // ---- settings ---------------------------------------------------------------
 // Key/value rows of the `settings` table (Phase 5); the zone lists per site live under "zones".
 // Until the SQL that creates the table has been run, reads and writes fail with SettingsUnavailable,

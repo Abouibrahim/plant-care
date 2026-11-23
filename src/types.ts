@@ -412,6 +412,16 @@ export interface PlantWithSpecies extends Plant {
   species: Species;
 }
 
+export type PlantListSpecies = Pick<Species, "id" | "scientific_name" | "cultivar" | "common_names">;
+
+/** A plant as the lists read it: the species' names only, never the whole profile. */
+export interface PlantListItem extends Plant {
+  species: PlantListSpecies | null;
+}
+
+/** A pending task as the map's pins and the "What is due" sort read it. */
+export type DueMark = Pick<Task, "id" | "plant_id" | "type" | "title" | "due_on" | "window_end">;
+
 export interface Photo {
   id: string;
   plant_id: string;
@@ -424,7 +434,7 @@ export interface Photo {
 
 export type PhotoInsert = Omit<Photo, "id">;
 
-/** What a plant's tile needs of its newest photo (`latestPhotos`). */
+/** What a plant's tile needs of its newest photo (`newestPhotos`). */
 export type LatestPhoto = Pick<Photo, "plant_id" | "storage_path" | "taken_at">;
 
 export interface Task {

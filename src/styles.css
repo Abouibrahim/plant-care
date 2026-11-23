@@ -444,6 +444,11 @@ button:disabled,
   opacity: 0.55;
   cursor: default;
 }
+/* The button whose job is running: still disabled, so a second tap does nothing, but at full
+   strength, since its spinner and progress are what the grower watches (Phase 19). */
+button.running:disabled {
+  opacity: 1;
+}
 .btn.primary,
 button.primary {
   background: var(--accent);
@@ -564,6 +569,8 @@ input[type="checkbox"] {
   scrollbar-width: none;
   margin: 0 -16px 12px;
   padding: 0 16px;
+  /* A chip scrolled into view stops at the screen's gutter, not at its edge. */
+  scroll-padding-inline: 16px;
 }
 .chips.scroll::-webkit-scrollbar {
   display: none;
@@ -1651,6 +1658,19 @@ button.activity-share.failed {
   font-size: 0.92rem;
   font-weight: 600;
 }
+/* A message with a reason under it (a failed Undo on Plants): two lines of each, so a long list of tags never
+   pushes the reason out of sight. */
+.toast-texts {
+  padding: 6px 0;
+}
+.toast-texts .toast-text {
+  padding: 0;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.toast-texts .toast-detail {
+  font-weight: 400;
+}
 .toast button.link {
   color: var(--toast-action);
   font-weight: 700;
@@ -1829,12 +1849,186 @@ button.card.tappable {
   margin: 8px 0;
 }
 
+/* ---- the Plants list's controls (Phase 19) --------------------------------------- */
+/* Rows 8 px apart, so with a site and a zone chosen the first card starts within 340 px on a 360 × 740 phone. */
+
+/* The search box (SearchBox), here and above the species library's chips. */
+.search-box {
+  margin-bottom: 8px;
+}
+.site-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.site-line .chips {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0;
+}
+/* The three chips and the switch share one line on a 360 px phone (328 px inside the gutters). */
+.site-line .chip {
+  padding: 8px;
+}
+.view-switch {
+  display: flex;
+  gap: 4px;
+}
+.view-switch .icon-btn {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+.view-switch .icon-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.chips.scroll.zone-row {
+  margin-bottom: 8px;
+}
+/* A zone where the species picked has no plant: its count is the whole zone's, and a tap drops the species.
+   Still a full chip (44 px), set back in the muted colours of either theme. */
+.zone-row .chip.drops-species {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+  font-weight: 400;
+}
+.pickers {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pickers select {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.95rem;
+}
+/* The clear button at 44 × 44, the chips' tap size: the first card then starts at 336 px on a 360 × 740 phone. */
+.count-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 4px;
+}
+.count-line .icon-btn {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+/* ---- Choose and Move to zone (Phase 19) ---------------------------------------- */
+
+/* While choosing, Choose's bar takes the tab bar's place, the camera button with it. */
+body.choosing .nav {
+  display: none;
+}
+.choose-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border);
+}
+.choose-bar button:not(.icon-btn) {
+  padding-left: 14px;
+  padding-right: 14px;
+  white-space: nowrap;
+}
+/* The bar has no camera button rising above it: the toast sits just above the bar. */
+body.choosing .toast {
+  bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom));
+}
+/* Room under the last card for the bar and a toast above it; the Move sheet keeps its own. */
+body.choosing .screen {
+  padding-bottom: calc(var(--nav-h) + 96px + env(safe-area-inset-bottom));
+}
+body.choosing .sheet .screen {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+.screen-header .icon-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+/* The hint over "3 chosen · 1 not shown", in the count line's place and height, Tick all shown beside them. */
+.choose-line button.link {
+  flex: none;
+  min-height: 44px;
+  padding-right: 0;
+  font-weight: 600;
+}
+/* A card in Choose: a tap anywhere but the chevron ticks it; the chevron opens the plant. */
+.card.choose-card {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+}
+.choose-tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 16px 0 16px 16px;
+  cursor: pointer;
+}
+/* The tick box sits on the photo's corner, so the words keep the list card's width. */
+.choose-thumb {
+  position: relative;
+  flex-shrink: 0;
+}
+.choose-thumb input[type="checkbox"] {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.btn.icon-btn.choose-open {
+  align-self: stretch;
+  width: 44px;
+  height: auto;
+  border: none;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: none;
+  color: var(--muted);
+}
+.move-busy {
+  padding: 12px 0;
+}
+.chips.move-zones {
+  margin-top: 4px;
+}
+.move-new {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.move-new input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---- farm map and tree tags (Phase 9) ------------------------------------------ */
 
-.view-switch button {
-  min-height: 40px;
-  padding: 6px 14px;
-}
 .clamp-1 {
   min-width: 0;
   overflow: hidden;
@@ -1889,8 +2083,13 @@ button.card.tappable {
   line-height: 1.3;
 }
 .plant-map {
-  /* Leaves room under the map for the legend and the "no position yet" line above the tab bar. */
-  height: max(300px, calc(100dvh - var(--nav-h) - 370px - env(safe-area-inset-bottom)));
+  /* Leaves room above the map for the controls (236 px on a 360 × 740 phone) and under it for the legend
+     and the "no position yet" line, both above the tab bar (Phase 19). */
+  height: max(240px, calc(100dvh - var(--nav-h) - 356px - env(safe-area-inset-bottom)));
+}
+.screen:has(.zone-row) .plant-map {
+  /* A site's zone row takes 52 px more above the map. */
+  height: max(240px, calc(100dvh - var(--nav-h) - 408px - env(safe-area-inset-bottom)));
 }
 .position-sheet .screen {
   display: flex;

@@ -1,7 +1,8 @@
 // Tree tags (Phase 9): a sheet of QR tags on A4, 4 × 5 at 40 × 50 mm, for the plants the Plants
-// screen showed (its site filter and search come in the address) or for one plant (`ids`). Each QR
-// code holds the app's /t/<code> link; pointing the phone's camera at it opens the plant. A tap on a
-// tag leaves it out of the print. Loaded lazily with the QR encoder.
+// screen showed (its site, zone, species and search come in the address, read by the list's own
+// rules, Phase 19) or for given plants (`ids`). Each QR code holds the app's /t/<code> link; pointing
+// the phone's camera at it opens the plant. A tap on a tag leaves it out of the print. Loaded lazily
+// with the QR encoder.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Printer } from "lucide-react";
@@ -9,12 +10,13 @@ import { correction, generate } from "lean-qr";
 import { toSvgPath } from "lean-qr/extras/svg";
 import { lang, t } from "../i18n";
 import { describeError } from "../lib/errors";
+import { zoneKey } from "../lib/batches";
 import { listPlants } from "../lib/db";
 import { formatTagCode, tagCode, tagUrl } from "../lib/map";
-import { matchesQuery } from "../lib/plantSearch";
+import { compareTags, filterPlants, readTagsAddress } from "../lib/plantList";
 import { Banner } from "../components/Banner";
 import { Spinner } from "../components/Spinner";
-import { SITES, type PlantWithSpecies, type Site } from "../types";
+import type { PlantListItem } from "../types";
 
 /** Modules of white around the code, as the QR standard asks, so a scanner finds its edge. */
 const QUIET_ZONE = 4;
@@ -31,7 +33,7 @@ function QrCode({ text, label }: { text: string; label: string }) {
   );
 }
 
-function commonName(plant: PlantWithSpecies): string {
+function commonName(plant: PlantListItem): string {
   const names = plant.species?.common_names;
   return (lang === "fr" ? names?.fr || names?.en : names?.en) ?? plant.species?.scientific_name ?? "";
 }
@@ -39,7 +41,7 @@ function commonName(plant: PlantWithSpecies): string {
 export default function TagsScreen() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [plants, setPlants] = useState<PlantWithSpecies[] | null>(null);
+  const [plants, setPlants] = useState<PlantListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
@@ -58,14 +60,17 @@ export default function TagsScreen() {
     };
   }, [attempt]);
 
-  const ids = params.get("ids")?.split(",").filter(Boolean) ?? null;
-  const siteParam = params.get("site");
-  const site = siteParam && (SITES as string[]).includes(siteParam) ? (siteParam as Site) : null;
-  const q = (params.get("q") ?? "").trim().toLowerCase();
-  // The order of the Plants list (newest first) would scatter a row of trees; tags print by site, zone and tag.
-  const chosen = (plants ?? [])
-    .filter((p) => (ids ? ids.includes(p.id) : (site === null || p.site === site) && matchesQuery(p, q)))
-    .sort((a, b) => a.site.localeCompare(b.site) || a.zone.localeCompare(b.zone) || a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+  // Read and sorted again only when the plants or the address change, not on each tap that skips a tag.
+  const address = params.toString();
+  const chosen = useMemo(() => {
+    const { filter, ids } = readTagsAddress(new URLSearchParams(address));
+    const idSet = ids ? new Set(ids) : null;
+    // The order of the Plants list (newest first) would scatter a row of trees; tags print by site, zone
+    // (one zone however its plants spell it) and tag.
+    return (idSet ? (plants ?? []).filter((p) => idSet.has(p.id)) : filterPlants(plants ?? [], filter)).sort(
+      (a, b) => a.site.localeCompare(b.site) || zoneKey(a.zone).localeCompare(zoneKey(b.zone)) || compareTags(a.tag, b.tag),
+    );
+  }, [plants, address]);
   const printing = chosen.filter((p) => !skipped.has(p.id));
   const origin = window.location.origin;
 

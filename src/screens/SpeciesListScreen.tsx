@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, CircleCheck, ClipboardCheck, Leaf, Sprout, TriangleAlert } from "lucide-react";
 import { Banner } from "../components/Banner";
+import { SearchBox } from "../components/SearchBox";
 import { Spinner } from "../components/Spinner";
 import { t } from "../i18n";
 import { describeError } from "../lib/errors";
 import { VERDICT_PILL } from "../lib/check";
 import { latestChecks, listSpecies, speciesPlantCounts } from "../lib/db";
+import { speciesMatches } from "../lib/plantList";
 import type { CheckSummary, Species } from "../types";
 
 type State =
@@ -21,6 +23,8 @@ export function SpeciesListScreen() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
+  // The search (Phase 19) lives in the screen's state only, so it clears when the screen is left.
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -44,7 +48,8 @@ export function SpeciesListScreen() {
   }
 
   const counts = state.kind === "ready" ? state.counts : new Map<string, number>();
-  const all = state.kind === "ready" ? state.species : [];
+  // The search narrows the library before the chips' lists are built, so their counts follow it.
+  const all = (state.kind === "ready" ? state.species : []).filter((s) => speciesMatches(s, query));
   const planted = all.filter((s) => (counts.get(s.id) ?? 0) > 0);
   const lists: Record<Filter, Species[]> = { all, planted, notPlanted: all.filter((s) => (counts.get(s.id) ?? 0) === 0) };
   const shown = lists[filter];
@@ -82,6 +87,7 @@ export function SpeciesListScreen() {
 
       {state.kind === "ready" && state.species.length > 0 && (
         <>
+          <SearchBox value={query} onChange={setQuery} placeholder={t.species.searchPlaceholder} />
           <div className="chips" role="group" aria-label={t.species.title}>
             {FILTERS.map((f) => (
               <button type="button" key={f} className={`chip ${filter === f ? "active" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -90,7 +96,9 @@ export function SpeciesListScreen() {
               </button>
             ))}
           </div>
-          {shown.length === 0 && <p className="center muted">{t.check.filteredEmpty}</p>}
+          {/* "No species match" only when the search leaves no species under any chip; a chip left empty while
+              another holds species, with or without a search, says "No species here". */}
+          {shown.length === 0 && <p className="center muted">{all.length === 0 ? t.species.noMatch : t.check.filteredEmpty}</p>}
           {shown.map((s) => (
             <SpeciesCard key={s.id} species={s} count={counts.get(s.id) ?? 0} check={state.checks.get(s.id) ?? null} />
           ))}

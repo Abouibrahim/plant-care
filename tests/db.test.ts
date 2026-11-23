@@ -27,7 +27,6 @@ const {
   listRecentTreatments,
   findPlantsByTagCode,
   listPlantSpots,
-  latestPhotos,
   photoUrl,
   uploadThumbnail,
 } = await import("../src/lib/db");
@@ -311,20 +310,6 @@ describe("deletePlant", () => {
   });
 });
 
-describe("latestPhotos", () => {
-  it("reads the three columns a tile needs, keeping each plant's newest", async () => {
-    const big = { candidates: new Array(50).fill({ name: "x" }) };
-    sharedState.photos.push({ id: "a", plant_id: "p1", storage_path: "p1/1.jpg", taken_at: "2026-01-01T00:00:00Z", kind: "identify", ai_result: big, note: "" });
-    sharedState.photos.push({ id: "b", plant_id: "p1", storage_path: "p1/2.jpg", taken_at: "2026-02-01T00:00:00Z", kind: "journal", ai_result: null, note: "" });
-    sharedState.photos.push({ id: "c", plant_id: "p2", storage_path: "p2/1.jpg", taken_at: "2026-01-15T00:00:00Z", kind: "problem", ai_result: big, note: "" });
-    const map = await latestPhotos(["p1", "p2", "p3"]);
-    expect(map.get("p1")).toEqual({ plant_id: "p1", storage_path: "p1/2.jpg", taken_at: "2026-02-01T00:00:00Z" });
-    expect(map.get("p2")).toEqual({ plant_id: "p2", storage_path: "p2/1.jpg", taken_at: "2026-01-15T00:00:00Z" });
-    expect(map.has("p3")).toBe(false);
-    expect(await latestPhotos([])).toEqual(new Map());
-  });
-});
-
 describe("photoUrl", () => {
   it("signs the paths asked for in one tick in one request, and keeps each", async () => {
     sharedState.objects.add("s1/1.jpg");
@@ -396,9 +381,9 @@ describe("findPlantsByTagCode and listPlantSpots", () => {
     expect(await findPlantsByTagCode("0d6f2c1e")).toEqual([{ id: "0d6f2c1e-8a7b-4c3d-9e2f-1a2b3c4d5e6f", tag: "OL-01", site: "farm" }]);
     expect(await findPlantsByTagCode("aaaaaaaa")).toEqual([]);
     expect((await listPlantSpots()).map((p) => [p.tag, p.lat])).toEqual([
+      ["FIG-01", null],
       ["OL-01", 36.68],
       ["OL-02", null],
-      ["FIG-01", null],
     ]);
   });
 });

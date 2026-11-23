@@ -582,6 +582,36 @@ export const en = {
     printTags: "Print tags",
     noPosition: "No position",
     noPositionClear: "Show all plants again",
+    /** The header's Choose icon (Phase 19), shown when a site is chosen. */
+    choose: "Choose",
+    allZones: "All zones",
+    noZone: "No zone",
+    allSpecies: "All species",
+    sort: "Sort",
+    sorts: { newest: "Sort: newest first", tag: "Sort: tag", zone: "Sort: zone", due: "Sort: what is due" },
+    /** The search as the count line names it: "12 plants · Row 3 · “chem”". */
+    searched: (q: string) => `“${q}”`,
+    clearFilters: "Clear the filters",
+    dueFailed: "What is due could not be read: sorted by tag.",
+    /** Choose and Move to zone (Phase 19): the line above the cards while choosing, "3 chosen · 1 not shown". */
+    chooseHint: "Tap the plants to move.",
+    chosen: (n: number) => `${n} chosen`,
+    notShown: (n: number) => `${n} not shown`,
+    tickAllShown: "Tick all shown",
+    untickAll: "Untick all",
+    moveToZone: "Move to zone",
+    /** The Move sheet's title, and under it the chosen plants the list does not show. */
+    moveTitle: (n: number) => (n === 1 ? "Move 1 plant to" : `Move ${n} plants to`),
+    /** The count is the number of tags: English says the same either way, French agrees with it. */
+    notShownTags: (_n: number, tags: string) => `Not shown: ${tags}`,
+    newZone: "New zone",
+    move: "Move",
+    tryAgain: "Try again",
+    moved: (n: number, zone: string) => (n === 1 ? `1 plant moved to ${zone}` : `${n} plants moved to ${zone}`),
+    /** The zone Try again writes, as `moved` names it. */
+    notMoved: (n: number, zone: string, tags: string) =>
+      n === 1 ? `1 plant could not be moved to ${zone}: ${tags}` : `${n} plants could not be moved to ${zone}: ${tags}`,
+    notBack: (n: number, tags: string) => (n === 1 ? `Not back in its zone: ${tags}` : `Not back in their zone: ${tags}`),
   },
 
   /** The Plants map (Phase 9). */
@@ -652,6 +682,12 @@ export const en = {
   species: {
     title: "Species",
     libraryEmpty: "No species yet. Profiles are written when you save the first plant of a species.",
+    /**
+     * The library's search (Phase 19). noMatch shows when the search leaves no species at all (every chip at 0);
+     * a chip left empty while another holds species says check.filteredEmpty, with or without a search.
+     */
+    searchPlaceholder: "Search the species",
+    noMatch: "No species match",
     notFound: "This species does not exist",
     aiBanner: "AI-written profile. Read it through, then confirm.",
     confirm: "Confirm profile",
@@ -769,9 +805,9 @@ export const en = {
     version: "Version",
     installTitle: "Install on the phone",
     installBody: "Open this page in Chrome, then menu → Add to Home screen.",
-    phaseTitle: "Phase 18",
+    phaseTitle: "Phase 19",
     phaseBody:
-      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, and now the word beside the plants, pests, products and tools a task card names, without a connection too.",
+      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, and now a backup of everything in one file, zones and species to find plants, and moving plants to a zone in one go.",
     reminders: {
       title: "Reminders",
       body: "Every morning at 06:00, one notification per site with the tasks due today, the overdue ones, and the windows that open soon, and a weather notification when an alert or a rain skip applies.",
@@ -826,7 +862,7 @@ export const en = {
       loadFailed: "The usage could not be loaded",
     },
     export: {
-      title: "Export",
+      title: "Export and backup",
       body: "CSV files for Excel or Sheets, in UTF-8 with the Arabic names intact. Column names and values are the database's own, whatever the app language.",
       plants: "Export plants",
       tasks: "Export tasks",
@@ -847,6 +883,35 @@ export const en = {
       loadFailed: "The zones could not be loaded",
       saveFailed: "The zones could not be saved",
     },
+  },
+
+  /** The full backup (Phase 19). */
+  backup: {
+    none: "No backup yet",
+    last: (date: string, days: number, rows: number) =>
+      `Last backup: ${date} (${days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`}), ${rows === 1 ? "1 row" : `${rows.toLocaleString()} rows`}`,
+    run: "Back up everything",
+    /** The button while it reads: the table and the rows read from it so far, on one line of a phone's button. */
+    reading: (table: string, rows: number) => `Reading ${table}… ${rows.toLocaleString()}`,
+    /** The tables as the progress names them, short enough for that line. */
+    tables: {
+      species: "species",
+      plants: "plants",
+      photos: "photos",
+      tasks: "tasks",
+      questions: "questions",
+      planting_checks: "checks",
+      settings: "settings",
+      weather_days: "weather",
+    },
+    saved: (file: string, rows: number) =>
+      `Saved ${file}: ${rows === 1 ? "1 row" : `${rows.toLocaleString()} rows`}. It is in Downloads: share it to Drive or send it to yourself, so a copy lives off the phone.`,
+    share: "Share",
+    /** A share sheet that refused the file: the app's own sentence, never the browser's message. */
+    shareFailed: "The file could not be shared. Try again, or send it from Downloads.",
+    empty: "Nothing to back up.",
+    changed: "The data changed while it was read. Try again.",
+    failed: (reason: string) => `The backup failed: ${reason}`,
   },
 
   /** Notes the expansion (api/_tasks.ts) writes on the tasks it closes; the journal shows them in place of the title. */

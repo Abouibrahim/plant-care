@@ -561,6 +561,30 @@ export const fr: Strings = {
     printTags: "Imprimer les étiquettes",
     noPosition: "Sans position",
     noPositionClear: "Afficher de nouveau toutes les plantes",
+    choose: "Choisir",
+    allZones: "Toutes les zones",
+    noZone: "Sans zone",
+    allSpecies: "Toutes les espèces",
+    sort: "Tri",
+    sorts: { newest: "Tri : plus récentes", tag: "Tri : étiquette", zone: "Tri : zone", due: "Tri : à faire" },
+    searched: (q) => `« ${q} »`,
+    clearFilters: "Effacer les filtres",
+    dueFailed: "Ce qui est à faire n'a pas pu être lu : tri par étiquette.",
+    chooseHint: "Touchez les plantes à déplacer.",
+    chosen: (n) => (n > 1 ? `${n} choisies` : `${n} choisie`),
+    notShown: (n) => (n > 1 ? `${n} non affichées` : `${n} non affichée`),
+    tickAllShown: "Cocher la liste",
+    untickAll: "Tout décocher",
+    moveToZone: "Changer de zone",
+    moveTitle: (n) => (n === 1 ? "Déplacer 1 plante vers" : `Déplacer ${n} plantes vers`),
+    notShownTags: (n, tags) => (n === 1 ? `Non affichée : ${tags}` : `Non affichées : ${tags}`),
+    newZone: "Nouvelle zone",
+    move: "Déplacer",
+    tryAgain: "Réessayer",
+    moved: (n, zone) => (n === 1 ? `1 plante déplacée vers ${zone}` : `${n} plantes déplacées vers ${zone}`),
+    notMoved: (n, zone, tags) =>
+      n === 1 ? `1 plante n'a pas pu être déplacée vers ${zone} : ${tags}` : `${n} plantes n'ont pas pu être déplacées vers ${zone} : ${tags}`,
+    notBack: (n, tags) => (n === 1 ? `Pas revenue dans sa zone : ${tags}` : `Pas revenues dans leur zone : ${tags}`),
   },
 
   map: {
@@ -627,6 +651,8 @@ export const fr: Strings = {
   species: {
     title: "Espèces",
     libraryEmpty: "Pas encore d'espèce. Les fiches sont rédigées à l'enregistrement de la première plante d'une espèce.",
+    searchPlaceholder: "Rechercher une espèce",
+    noMatch: "Aucune espèce ne correspond",
     notFound: "Cette espèce n'existe pas",
     aiBanner: "Fiche rédigée par l'IA. Lisez-la, puis confirmez.",
     confirm: "Confirmer la fiche",
@@ -743,9 +769,9 @@ export const fr: Strings = {
     version: "Version",
     installTitle: "Installer sur le téléphone",
     installBody: "Ouvrez cette page dans Chrome, puis menu → Ajouter à l'écran d'accueil.",
-    phaseTitle: "Phase 18",
+    phaseTitle: "Phase 19",
     phaseBody:
-      "Photographier, identifier, fiche espèce, calendrier des tâches avec l'écran Aujourd'hui, rappels push, diagnostic des photos de problème, interface en français, exports CSV, zones par site, modification à la main du calendrier et des ravageurs, questions à Claude sur une plante, vérification avant de planter, la météo, la carte des plantes et les étiquettes QR des arbres, les tables fermées à tout compte sauf celui du propriétaire, les vignettes des photos gardées sur le téléphone, les arrosages d'un site faits en un geste, une note sur Fait, le journal des soins faits à la main, les arrosages et les fenêtres partagées d'une zone sur une seule carte et une seule ligne du rappel du matin, le travail d'Aujourd'hui par type de tâche avec une liste à partager, Aujourd'hui sans connexion avec Fait et Passer gardés sur le téléphone jusqu'à son retour, une question, une vérification ou un diagnostic dont la réponse s'est perdue retrouvés au lieu d'être payés deux fois, le passage du matin enregistré, ce que coûtent les appels à Claude ce mois-ci, les notifications dans la langue choisie ici, les mots de l'application pour chaque erreur, un passage du matin plus léger et les fonctions à côté de la base de données, le mot en derja à côté de chaque terme clé d'un diagnostic, à dire à un ouvrier ou à un fournisseur, avec vos corrections retenues, les mêmes mots dans les onglets Besoins, Calendrier, Santé et Guilde d'une plante et sur la fiche de l'espèce, obtenus pour une espèce à votre demande, un seul mot par terme partout, et maintenant le mot à côté des plantes, ravageurs, produits et outils que nomme une tâche, même sans connexion.",
+      "Photographier, identifier, fiche espèce, calendrier des tâches avec l'écran Aujourd'hui, rappels push, diagnostic des photos de problème, interface en français, exports CSV, zones par site, modification à la main du calendrier et des ravageurs, questions à Claude sur une plante, vérification avant de planter, la météo, la carte des plantes et les étiquettes QR des arbres, les tables fermées à tout compte sauf celui du propriétaire, les vignettes des photos gardées sur le téléphone, les arrosages d'un site faits en un geste, une note sur Fait, le journal des soins faits à la main, les arrosages et les fenêtres partagées d'une zone sur une seule carte et une seule ligne du rappel du matin, le travail d'Aujourd'hui par type de tâche avec une liste à partager, Aujourd'hui sans connexion avec Fait et Passer gardés sur le téléphone jusqu'à son retour, une question, une vérification ou un diagnostic dont la réponse s'est perdue retrouvés au lieu d'être payés deux fois, le passage du matin enregistré, ce que coûtent les appels à Claude ce mois-ci, les notifications dans la langue choisie ici, les mots de l'application pour chaque erreur, un passage du matin plus léger et les fonctions à côté de la base de données, le mot en derja à côté de chaque terme clé d'un diagnostic, à dire à un ouvrier ou à un fournisseur, avec vos corrections retenues, les mêmes mots dans les onglets Besoins, Calendrier, Santé et Guilde d'une plante et sur la fiche de l'espèce, obtenus pour une espèce à votre demande, un seul mot par terme partout, le mot à côté des plantes, ravageurs, produits et outils que nomme une tâche, même sans connexion, et maintenant une sauvegarde complète en un seul fichier, les zones et les espèces pour retrouver les plantes, et plusieurs plantes changées de zone en une fois.",
     reminders: {
       title: "Rappels",
       body: "Chaque matin à 6 h, une notification par site avec les tâches du jour, celles en retard et les fenêtres qui s'ouvrent bientôt, et une notification météo quand une alerte ou un arrosage passé après la pluie le justifie.",
@@ -797,7 +823,7 @@ export const fr: Strings = {
       loadFailed: "L'usage n'a pas pu être chargé",
     },
     export: {
-      title: "Export",
+      title: "Export et sauvegarde",
       body: "Fichiers CSV pour Excel ou Sheets, en UTF-8 avec les noms arabes intacts. Les noms de colonnes et les valeurs sont ceux de la base, quelle que soit la langue de l'application.",
       plants: "Exporter les plantes",
       tasks: "Exporter les tâches",
@@ -818,6 +844,32 @@ export const fr: Strings = {
       loadFailed: "Les zones n'ont pas pu être chargées",
       saveFailed: "Les zones n'ont pas pu être enregistrées",
     },
+  },
+
+  /** La sauvegarde complète (phase 19). */
+  backup: {
+    none: "Pas encore de sauvegarde",
+    last: (date, days, rows) =>
+      `Dernière sauvegarde : ${date} (${days === 0 ? "aujourd'hui" : days === 1 ? "il y a 1 jour" : `il y a ${days} jours`}), ${rows === 1 ? "1 ligne" : `${rows.toLocaleString()} lignes`}`,
+    run: "Tout sauvegarder",
+    reading: (table, rows) => `Lecture : ${table}… ${rows.toLocaleString()}`,
+    tables: {
+      species: "espèces",
+      plants: "plantes",
+      photos: "photos",
+      tasks: "tâches",
+      questions: "questions",
+      planting_checks: "vérifications",
+      settings: "réglages",
+      weather_days: "météo",
+    },
+    saved: (file, rows) =>
+      `Fichier ${file} enregistré : ${rows === 1 ? "1 ligne" : `${rows.toLocaleString()} lignes`}. Il est dans Téléchargements : partagez-le vers Drive ou envoyez-le-vous, pour en garder une copie hors du téléphone.`,
+    share: "Partager",
+    shareFailed: "Le fichier n'a pas pu être partagé. Réessayez ou envoyez-le depuis Téléchargements.",
+    empty: "Rien à sauvegarder.",
+    changed: "Les données ont changé pendant la lecture. Réessayez.",
+    failed: (reason) => `La sauvegarde a échoué : ${reason}`,
   },
 
   /** Notes écrites par l'expansion (api/_tasks.ts) : le serveur les prend ici quand le français est choisi (phase 14). */

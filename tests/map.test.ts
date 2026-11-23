@@ -9,7 +9,9 @@ import {
   neighboursOf,
   parseCaption,
   parseTagCode,
+  PIN_MARGIN,
   pinStates,
+  pinTopMargin,
   roundPosition,
   SITE_ZOOM,
   startView,
@@ -85,6 +87,32 @@ describe("positions and framing", () => {
     ];
     expect(neighboursOf(plants, "farm", "me").map((p) => p.id)).toEqual(["n1"]);
     expect(neighboursOf(plants, "farm", null).map((p) => p.id)).toEqual(["me", "n1"]);
+  });
+});
+
+describe("the room above a selected pin's card", () => {
+  it("keeps the pin's centre 64 px down while the card leaves that much room", () => {
+    expect(pinTopMargin(316, 215)).toBe(64);
+    expect(pinTopMargin(262, 100)).toBe(64);
+    expect(pinTopMargin(600, 215)).toBe(PIN_MARGIN.top);
+  });
+
+  it("lets the pin higher as the card takes the room, so the box is never upside down", () => {
+    expect(pinTopMargin(302, 215)).toBe(55);
+    expect(pinTopMargin(262, 186)).toBe(44);
+    expect(pinTopMargin(262, 174)).toBe(56);
+    expect(pinTopMargin(262, 204)).toBe(26);
+    expect(pinTopMargin(240, 186)).toBe(22);
+    // The top never passes the foot of the room: map - card - 32.
+    for (const [map, card] of [[316, 215], [302, 215], [262, 186], [262, 204], [240, 186]]) {
+      expect(pinTopMargin(map, card)).toBeLessThanOrEqual(map - card - PIN_MARGIN.aboveCard);
+    }
+  });
+
+  it("never goes under half the icon, so the icon stays inside the map", () => {
+    expect(pinTopMargin(240, 204)).toBe(20);
+    expect(pinTopMargin(240, 240)).toBe(20);
+    expect(pinTopMargin(0, 174)).toBe(20);
   });
 });
 

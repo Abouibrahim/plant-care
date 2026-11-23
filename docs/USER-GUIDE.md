@@ -1,6 +1,6 @@
 # Plant Care user guide
 
-For version 0.18.0, as of 12 November 2026.
+For version 0.19.0, as of 19 November 2026.
 
 Plant Care is a phone app for one grower and two sites in Cap Bon: the walled backyard at home and the farm at borgdanet, Menzel Bouzelfa. You photograph a plant and Claude names it and writes a care profile for these sites. The app turns that profile into dated tasks, a morning notification and a daily round on the Today screen. Chapters 1 to 14 cover using the app, chapter 15 covers setup and administration for the owner, and chapter 16 lists what the app does not do.
 
@@ -37,8 +37,9 @@ In this guide, **bold** words are things you tap, named as the English screens n
 - **Check before planting.** Before you buy a plant, Claude weighs it against the saline well, the lime soil, the climate, the animals, the space and the pests. It gives a verdict, where and when to plant, what to look for at the nursery and better choices.
 - **Weather.** The local forecast (Open-Meteo) shows on Today, with alerts for heat, sirocco, frost, gales and heavy rain. The morning run skips waterings after rain, and Today shows the hours that suit spraying when a task or a diagnosis calls for a spray.
 - **Journal and care log.** Each plant keeps a dated journal of photos, tasks done or skipped, diagnoses, treatments and questions. Care done without a reminder can be logged, and a one-off reminder set.
+- **Finding plants.** The Plants list filters by site, zone and species, sorts by tag, zone or what is due, and moves several plants to a zone in one go, with Undo. The species library has a search too.
 - **Map and tree tags.** The plants show on a map with pins coloured by what is due. Each plant can be placed from the phone's GPS or by hand, and a sheet of QR tags can be printed so that the phone's camera opens a tree's page.
-- **Settings.** English or French, a list of zones per site, the rain-skip threshold, and CSV exports of the plants and the tasks.
+- **Settings.** English or French, a list of zones per site, the rain-skip threshold, CSV exports of the plants and the tasks, and a backup of everything in one file, to keep off the phone.
 - **Private.** Only the owner's account can read or write the data or use the Claude calls.
 
 Only Capture, a profile rewrite, Diagnose, Ask Claude, Check before planting and Get derja words (or Refresh words) call Claude. Everything else, the daily round, the morning run and the weather included, costs nothing (chapter 13).
@@ -98,7 +99,7 @@ After an update, the app finds the new version the next time it starts afresh; s
 
 - The tab bar has **Today**, **Plants**, the round camera button in the middle (Capture), **Species** and **Settings**.
 - The badge on Today counts the tasks late or due today at both sites ("99+" above 99). An open window counts on its first day and again once it has ended, not in between. Without a connection it counts the list kept on the phone, less the actions waiting to be sent. Browsers that support icon badges also show it on the app's icon; Chrome on Android does not.
-- Full-screen sheets (Diagnose, Ask Claude, Log something done, Position) close with their **×** or with the phone's back gesture. While a sheet is working, with Claude answering or a save running, it stays open.
+- Full-screen sheets (Diagnose, Ask Claude, Log something done, Position, Move to zone) close with their **×** or with the phone's back gesture. While a sheet is working, with Claude answering or a save running, it stays open.
 - Light or dark follows the phone. With the phone's reduce-motion setting on, the animations, the falling leaves and the vibration are off.
 - Two notices can appear at the top of every screen: the update notice, and "This account is not listed as the owner…", which means the database does not accept the account you are signed in with (chapter 14).
 
@@ -452,7 +453,65 @@ For a plant that died or was recorded under the wrong species. After a confirmat
 
 ### The list
 
-Plants lists every plant record, newest first, with its photo, its tag ("×12" for a group), its species and the site and zone. The chips **All**, **Backyard** and **Farm** filter by site. **Search by tag or name** matches any part of the tag, the zone, the common names or the scientific name. The phone remembers the site chip and the List or Map view, and Plants opens in that view; the search clears when you leave. Tap a card to open the plant.
+Plants lists every plant record, newest first, with its photo, its tag ("×12" for a group), its species, with the cultivar in quotes after the scientific name, and the site and zone. Tap a card to open the plant. From the top of the screen:
+
+1. The title, with the printer (**Print tags**, below) and, once a site is chosen, **Choose**, the icon beside it (below).
+2. **Search by tag or name**. It matches any part of the tag, the zone, the English, French and Arabic names, the Arabic in Latin letters or the scientific name. Capitals, accents, Arabic vowel marks and the tatweel do not count; أ, إ and آ read as ا, ة as ه and ى as ي, œ and æ as "oe" and "ae", and a curly apostrophe as a straight one. So "pecher" finds "Pêcher" and "oeillet" finds "Œillet". The keyboard's search key closes the keyboard.
+3. The site chips **All**, **Backyard** and **Farm**, with **List** and **Map**, two icon buttons, at the end of the same line.
+4. With a site chosen, its zone chips, on a row that scrolls sideways (below).
+5. The Species and Sort pickers (below). Sort shows in the List only.
+6. In the List, a line with the number of plants shown and what narrows them beyond the site, such as "12 plants · Row 3 · Olive 'Chemlali' · “ch”". When something narrows them, an **×** (Clear the filters) at its end clears the zone, the species and the search at once.
+
+The phone remembers the site chip, the List or Map view, each site's zone chip and the sort, and Plants opens on them. The species and the search clear when you leave, except while choosing (below).
+
+### Zones and species
+
+With **Backyard** or **Farm** chosen, a row of zone chips follows: **All zones**, then the site's zones in the order of Settings → Sites and zones, then any other zone typed on its plants, A to Z, then **No zone** when some plant has none. Only a zone with plants gets a chip, and a site whose plants have no zone shows no row. Zones match whatever their capitals and outer spaces, as on Today, so "Row 3" and " row 3" share one chip, which shows the spelling in Settings, or else the first one found. If the zone list cannot be read, the zones come A to Z.
+
+Each chip's number is how many plants a tap on it shows, with the search and the species as they are. A zone the phone kept for a site falls back to **All zones** once no plant there carries it.
+
+The Species picker starts on "All species", then lists the species with plants under the chosen site and zone that match the search, named as on the library's cards, with their number of plants: "Olive 'Chemlali' (12)". Two species that would read the same add their scientific name. Picking one shows only its plants, so two cultivars of olive can be told apart. While a species is picked:
+
+- the zones where it has no plant have muted chips with a dashed border: their number counts the whole zone, since a tap on one shows that zone and drops the species back to "All species";
+- a site chip drops it too when it has no plant in the zone kept for that site (anywhere on the site, if that is **All zones**);
+- a search that hides its plants leaves it picked, at "(0)", so it is not lost while you type.
+
+### Sorting
+
+| Sort | Order |
+| --- | --- |
+| Sort: newest first | The order the records were added, newest first. |
+| Sort: tag | By tag, the numbers in a tag compared as numbers: OL-2 before OL-10, as on the tag sheet. |
+| Sort: zone | By site (Farm, then Backyard), then by zone in the order of Settings, then the other zones A to Z, then the plants with no zone; by tag inside a zone. |
+| Sort: what is due | First the plants with a late task, then those with a task due today, then those with a window open, then the rest, each group by tag. |
+
+Under **Sort: what is due**, each card with something due shows the map's coloured dot (below) with "Late", "Due today" or "Window open". The cards wait under "Loading…" while what is due is read, so they do not move under your finger when it arrives. If it cannot be read, the list is sorted by tag with the line "What is due could not be read: sorted by tag."; tap **Retry**.
+
+### Choose and Move to zone
+
+To move several plants to another zone at once, choose their site and tap **Choose**. A zone chip or a species picked first narrows the list to tick from. While choosing:
+
+- The tab bar gives way to a bar with **Move to zone**, a printer and **Done**, and the site chips and the List and Map buttons are greyed, so you never leave Choose by a slip: leave it with **Done**, the phone's back gesture, or **Choose** again. Choose from the Map opens the List.
+- Each card carries a tick box on its photo. A tap anywhere on the card ticks or unticks it; the chevron at its right opens the plant without leaving Choose.
+- Above the cards, "Tap the plants to move." and the count, "3 chosen · 1 not shown", with **Tick all shown**, or **Untick all** once every card shown is ticked. Untick all clears every tick, shown or not.
+- The search, the zone chips, the species and the sort still work and keep the ticks, so one move can gather plants from several zones. A ticked plant the list no longer shows counts as "not shown".
+- **Print tags**, at the top or in the bar, prints the chosen plants, shown or not.
+- Move to zone and the printer stay greyed while nothing is ticked, and while the list is loading or could not be read; Move to zone also waits while an Undo runs.
+- Choose and its ticks stay until you leave it with **Done**, the phone's back gesture, or **Choose** again: through a visit to a plant, the tag sheet and the app being put away. If the phone reloads the app meanwhile, the ticks come back without the species and the search. Choose belongs to one site: when a plant's **Show on map** has taken you to every site, it comes back as soon as its site is shown again. One Choose is kept at a time, so starting Choose on the other site replaces it.
+
+**Move to zone** opens a sheet, "Move 3 plants to", with "Not shown: CT-2" when some of them are not on the list. Below are the site's zones, those of Settings first and then the others, **No zone**, and a **New zone** field with **Move**. A typed zone that matches one already there, apart from capitals and outer spaces, takes its spelling. A tap on a zone writes at once ("Saving…"), and only plants of that site are touched. When the move lands:
+
+- the zone chip switches to the zone they went to, so you see them arrive;
+- the moved plants stay ticked, so the printer makes their new tags, which name the new zone: the tags already on the trees still name the old one;
+- a toast above the bar says "3 plants moved to Row 3", with **Undo**, for five seconds from the moment the sheet closes.
+
+**Undo** puts each plant back in the zone it had, with its own spelling, and the zone chip back where it was. A plant moved again since stays where it is.
+
+**If something fails.** When a move is cut off, usually by the connection, the sheet stays open with what moved ("1 plant moved to Row 4"), what did not ("2 plants could not be moved to Row 4: CH-1, CH-2"), the reason and **Try again**, which sends them all again: a plant already in the zone is not changed twice. A plant that has left the site meanwhile (moved to the other site, or deleted) is named the same way, without Try again. When an Undo is cut off, a toast says "Not back in their zone: CH-1, CH-2" ("Not back in its zone: …" for one plant), with the reason under it and **Undo** for those plants alone, for another five seconds. Without a reason, those plants were moved again since, and they stay where they are.
+
+**New zones, and renaming one.** A zone typed in the sheet is not added to the Settings list: Settings → Sites and zones offers it under "Used on plants, not listed yet:" (chapter 10). To rename a zone, move its plants to the new name, add that name in Settings and remove the old one. The new name then sits at the end of the Settings list, and its chip after the other listed zones, since zones cannot be reordered.
+
+**Today follows.** Today's zone cards and the morning notification follow the new zones the next time they are read. Tasks hold no zone, so none is rewritten.
 
 ### The map
 
@@ -467,11 +526,12 @@ Plants lists every plant record, newest first, with its photo, its tag ("×12" f
 
 In the phone's dark theme the coloured pins are lighter, and Late looks orange. If what is due cannot be read, every pin stays white and the map says "What is due could not be read: the pins show no colours."; tap **Retry**.
 
-A group shows "×12", and from close zoom the tags show beside the pins. Tap a pin for its card, with the photo, tag, species, up to two tasks and **Open**. The site chip and the search apply here too, and **All** frames both sites.
+A group shows "×12", and from close zoom the tags show beside the pins. Tap a pin for its card, with the photo, tag, species, up to two tasks and **Open**. Where the map is short, as under a zone row on a small phone, the card lists one task before "+N more", so the pin stays in sight above it. The map shows the plants the list shows: the site, the zone chip, the species and the search apply here too, and **All** frames both sites.
 
 - **Where am I**, the target button at the top right of the map, listens to the GPS for up to 20 seconds, brings the map to you and shows your position with a circle of its accuracy ("You are here, ±6 m").
-- "N plants have no position yet" counts the plants left off the map. **Show them** lists them, so you can open one and place it. Coming back from a plant shows every plant again, so tap **Map**, then **Show them**, for the next one.
+- "N plants have no position yet" counts the plants the map keeps that are left off it. **Show them** lists them, so you can open one and place it. While that list shows, a **No position** chip with an × sits above the cards, and the zone chips, the species and the count line count those plants alone; the count line's × leaves the list on, and a tap on the No position chip shows every plant again. Coming back from a plant shows every plant again, so tap **Map**, then **Show them**, for the next one.
 - The layers button switches between the satellite view and the street map when the app has a satellite key (chapter 15). Without one only the street map shows ("Street map only: …"). If the satellite tiles fail, that map falls back to the street map until it is closed, and says why.
+- On a small phone, a note under the map, such as "You are here, ±6 m", can push **Show them** below the tab bar: scroll down to reach it.
 - The app keeps no map tiles for use without a connection.
 
 ### Placing a plant
@@ -488,7 +548,7 @@ When the phone shares only a rough location, the sheet says "Only an approximate
 
 ### Printing tree tags
 
-- **Print tags**, the printer button on Plants, makes a sheet for the plants the site chip and the search keep, or for the plants without a position when that list is shown.
+- **Print tags**, the printer button on Plants, makes a sheet for the plants the list shows (the site, the zone chip, the species and the search), or for the plants without a position when that list is shown. While choosing, it prints the chosen plants (above).
 - **Tag** on a plant's page makes a sheet with that plant's tag alone. A group planted together gets one tag for the whole record, and the tag does not show its "×12".
 
 Each tag is 40 × 50 mm, with a QR code, the tag in large letters, the species, the site and zone, and an 8-character code ("0D6F 2C1E"). The tag, the species and the site and zone each take one line, and a line too long is cut short with "…". About 16 letters and spaces of the tag fit, fewer in capitals, so "Olive row 2, tree 3" prints as "Olive row 2, tre…": put what tells the trees apart first, or keep tags short, such as "OL-01".
@@ -508,6 +568,8 @@ To type a code by hand, open Chrome, since the installed app has no address bar,
 ### The library
 
 The Species tab lists one card per profile, sorted by scientific name, with **Check before planting** at the top. The chips **All**, **Planted** and **Not planted yet** split the library. "Not planted yet" means no plant record uses the profile: a species checked before planting, one whose plants were deleted, or one left by a capture that did not finish. Each card shows how many plant records use it, the verdict of its newest planting check ("Plant it", "Plant with care", "Avoid") and "Confirmed" or "Not confirmed".
+
+**Search the species**, above the chips, matches any part of the English, French and Arabic names, the Arabic in Latin letters, the scientific name and the cultivar, with the Plants search's rules for capitals, accents and Arabic marks (chapter 7): "pecher" finds the peach by its French name, "Pêcher". The chips' numbers follow the search. When it leaves no species at all, the list says "No species match"; a chip left empty while another holds species says "No species here". The keyboard's search key closes the keyboard, and the search clears when you leave the tab.
 
 ### Reading and confirming a profile
 
@@ -650,18 +712,30 @@ The next line is the morning run's record: "Last morning run: Tue 4 Nov, 06:41 �
 
 **On**, the default, or **Off**: whether task cards show the Tunisian word beside the plants, pests, products and tools they name (chapter 4). Kept on this phone. Off, Today and the Calendar tab's task cards are plain, and the profile tabs and the diagnoses keep their words. "The choice could not be kept on this phone" means the phone's storage refused it.
 
-### Sites and zones
+### Export and backup
 
-A list of zones for each site, offered first on the plant record form and in the planting check, and named to Claude in every planting check. Type a name under **New zone** and tap **Add**, tap a suggestion under "Used on plants, not listed yet:", or tap **Remove** beside one. Removing a zone changes no plant: plants keep their zone text. Zones cannot be renamed or reordered, and no site can be added.
-
-### Export
+One job runs at a time: while a backup or an export runs, its button says so and the other buttons are greyed.
 
 **Export plants** and **Export tasks** download CSV files for Excel or Sheets, in UTF-8 with the Arabic names intact: plant-care-plants-<date>.csv and plant-care-tasks-<date>.csv, saved to Downloads. Column names and values are the database's own English words, whatever the app's language.
 
 - **Plants**: one row per record, with the tag, quantity, species names (English, French, Arabic, Arabic in Latin letters), scientific name, cultivar, site, zone, latitude, longitude, planting date, source, rootstock, the ids and the creation time.
 - **Tasks**: every task of every status, with the plant's tag, site and zone, the type, title, due date, window end, status, the time it was acted on, the note, the instruction, the rule key and the ids.
 
-The exports cover the plants and the tasks only: not the profiles, diagnoses, questions, checks or photos.
+The two CSV files hold the plants and the tasks only. **Back up everything**, under them, saves all the app needs to come back after a lost project in one file, plant-care-backup-<date>.json, in Downloads.
+
+- **What it holds.** Every row of the species profiles with your edits, the plants, the photos' records with their identifications and diagnoses, the tasks of every status, the questions, the planting checks, the settings (the zone lists, the rain skip, the language, the morning run's record, the Claude usage, your derja corrections, the app-wide words and each species' word list, among others) and the stored weather, each with every column as the database holds it.
+- **What it leaves out.** The photo files: the file keeps each photo's record and where it was stored, but a few hundred photos come to 100 MB or more, too much for a phone to pack, so a lost project loses its images. The phones' reminder subscriptions, which hold each phone's keys: a phone turns Reminders on again after a restore. The owners row, since a new project has a new account. No key of any kind.
+- **While it runs**, the button names each table and the rows read so far: "Reading tasks… 2,000" (the planting checks read as "checks", the weather as "weather"). It takes a few seconds. Leaving Settings before it ends drops it, and nothing is saved.
+- **When it is done**, the card says "Saved plant-care-backup-2026-11-19.json: 2,431 rows. It is in Downloads: share it to Drive or send it to yourself, so a copy lives off the phone."
+- **Share**, beside that note, opens the phone's share sheet with the same content as plant-care-backup-<date>.txt: Chrome's share sheet takes text files but not .json files, and the restore reads either name. Pick Drive, or send it to yourself. It needs a tap of its own, since the share sheet opens only right after a tap, and it shows only on a phone that can share files. If the sheet refuses the file, the card says "The file could not be shared. Try again, or send it from Downloads."; closing the sheet without picking says nothing. The note and Share stay until a new backup is saved or you leave Settings, even when a later backup fails or is refused.
+- **No file is saved** when a read fails or takes more than 30 seconds ("The backup failed: …"), when a table gains or loses rows while it is read ("The data changed while it was read. Try again."), when the library and the plants are both empty ("Nothing to back up."), or when the account is not the owner, in the words of the owner notice. Chapter 14 says what to do.
+- **Last backup**, under the button, reads "Last backup: 19/11/2026 (today), 2,431 rows", with the date in the phone's own format, or "No backup yet". After 30 days, and when there was none, it turns to the warning colour. When it cannot be read, no line shows.
+
+Back up after a session of captures, diagnoses or profile edits, and at least once a month, then Share the file off the phone: a file left in Downloads is lost with the phone. A backup makes no Claude call (chapter 13). Putting one back into a new project is done on a computer (chapter 15).
+
+### Sites and zones
+
+A list of zones for each site, offered first on the plant record form and in the planting check, and named to Claude in every planting check. Type a name under **New zone** and tap **Add**, tap a suggestion under "Used on plants, not listed yet:", or tap **Remove** beside one. Removing a zone changes no plant: plants keep their zone text. Zones cannot be renamed or reordered here, and no site can be added. To rename a zone, move its plants to the new name with Choose on Plants (chapter 7), tap the new name under "Used on plants, not listed yet:" and remove the old one: the new name then sits at the end of the list.
 
 ### Claude usage
 
@@ -786,7 +860,7 @@ Every call runs on Claude Fable 5.1. When Fable declines, Anthropic's fallback m
 | Question | Each Ask | 9 to 18 cents |
 | Planting check | Each Check | 10 to 18 cents, plus about 15 cents for a new profile when the name is not an exact match of a stored one |
 
-The weather adds a fraction of a cent to a diagnosis, a question or a check. Everything else is free: the daily round, the morning run, the notifications, the weather, the map, the tags, the exports, and a second plant of a species already profiled, which pays only for its identification. A plant is only ever added through Capture, after a photo and its identification.
+The weather adds a fraction of a cent to a diagnosis, a question or a check. Everything else is free: the daily round, the morning run, the notifications, the weather, the map, the tags, the exports, the backup, and a second plant of a species already profiled, which pays only for its identification. A plant is only ever added through Capture, after a photo and its identification. A backup makes no Claude call: it reads every table once, which takes a few seconds and a few megabytes of mobile data.
 
 Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part of the input, "out" includes the thinking, and a call retried after being cut short shows both attempts together. A call that fails after Claude has worked on it, such as "Claude output was cut at …", shows no usage line, although it was paid; a reply lost on the way is looked for and, when found, shows its usage (chapter 12). A new profile that Capture finds again after a lost reply shows "Usage: 0 in / 0 out tokens", although it was paid too. A profile refused in Capture, and a refused rewrite, show no usage line, although they were paid. An error before Claude is reached, such as "Signed out. Sign in again." or "Server is not configured: …", costs nothing. Settings → Claude usage (chapter 10) adds up the month's calls and their estimated cost from the tokens the functions record, the failed and refused calls included; the Claude Console's usage page has the bill itself.
 
@@ -795,7 +869,7 @@ Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part 
 | Message | What it means | What to do |
 | --- | --- | --- |
 | "A new version is ready." | An update has downloaded. | Finish what you are doing and tap **Reload**. |
-| "This account is not listed as the owner, so the tables are closed to it. …" | The signed-in account has no row in the owners table, so lists read empty and saves fail. | Sign out and sign in with the owner's account, or add this one (chapter 15), then reopen the app. |
+| "This account is not listed as the owner, so the tables are closed to it. …" | The signed-in account has no row in the owners table, so lists read empty, saves fail and a backup saves nothing. | Sign out and sign in with the owner's account, or add this one (chapter 15), then reopen the app. |
 | "permission denied for table …" | The table has no grant for the app. Since 2026-10-30 Supabase grants a new table to no one, so the SQL that makes one must; with `owners` in the message, every list and save fails. | In the Supabase SQL editor, run the `grant` lines of `supabase/schema.sql` (chapter 15), then reopen the app. |
 | "This account is not the owner of this app" | The server accepts only the account named as the owner. | Sign in with the owner's account. If it already is, the owner id in Vercel is wrong (chapter 15). |
 | "Sign-in failed: Invalid login credentials" | The email or the password is wrong. | Type them again. |
@@ -823,6 +897,13 @@ Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part 
 | "No free day to move it to" | The day you chose and the seven days after it all hold a done, skipped or snoozed copy of this task. | Do or skip the task, or snooze it by more days. |
 | "That task had already been closed …" | The rain skip or another screen closed it first. | Nothing: the list is up to date. |
 | "The tasks could not be refreshed: …" | Refresh failed. | Try again later; the morning run writes the tasks anyway. |
+| "What is due could not be read: sorted by tag." | On Plants, under Sort: what is due, the tasks due could not be read, usually for lack of a connection. The cards are sorted by tag, without dots. | Tap **Retry**. |
+| "2 plants could not be moved to Row 4: …" | In the Move sheet, the plants named did not move; the others did. With a reason and **Try again**, the write was cut off, usually by the connection. Without them, those plants have left the site meanwhile (moved to the other site, or deleted). | Tap **Try again** once there is signal: a plant already moved is not changed twice. Without Try again, nothing: those plants are no longer at the site. |
+| "Not back in their zone: …" or "Not back in its zone: …" | An Undo after a move did not put these plants back. With a reason under it, the Undo was cut off; without one, they were moved again since. | With a reason, tap **Undo** on that toast within its five seconds, once there is signal; after that, move them back with Choose (chapter 7). Without one, nothing: they stay where they were moved. |
+| "The backup failed: …" | A read for the backup failed or took more than 30 seconds, usually for lack of a connection. No file was saved. | Find signal and tap **Back up everything** again. |
+| "The data changed while it was read. Try again." | Rows were added to or removed from a table while the backup read it, by the morning run, a task refresh or another phone. No file was saved. | Tap **Back up everything** again. |
+| "Nothing to back up." | The library and the plants are both empty. | Nothing: back up once a plant is saved. |
+| "The file could not be shared. Try again, or send it from Downloads." | The share sheet refused the backup file. | Tap **Share** again, or send the .json file from Downloads: the restore reads it too. |
 | "The settings table does not exist yet. …" | A Phase 5 setup step is missing. | Run the SQL it names (chapter 15). |
 | "Answers are not kept yet: the questions table does not exist. …" | Ask still answers, but keeps nothing. | Run the Phase 6 SQL (chapter 15). |
 | "Checks are not kept yet: the planting_checks table does not exist. …" | The check still answers, but is not kept. | Run the Phase 7 SQL (chapter 15). |
@@ -839,8 +920,8 @@ This chapter is for the owner. The keys never pass through a chat: you add them 
 
 | Value | Where it comes from | Where it goes | Secret? |
 | --- | --- | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | The Supabase project's settings | Vercel and `.env.local` | The service-role key is secret: it gets past every table rule. |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The same project URL, and its anon key | Vercel and `.env.local` | Built into the app and public by design; the owner-only table rules protect the data. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | The Supabase project's URL, and its secret key (`sb_secret_…`; on an older project, the `service_role` key) | Vercel and `.env.local` | Secret: the key gets past every table rule. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The same project URL, and its publishable key (`sb_publishable_…`; on an older project, the `anon` key) | Vercel and `.env.local` | Built into the app and public by design; the owner-only table rules protect the data. |
 | `OWNER_USER_ID` | Your user's UUID, under Supabase → Authentication → Users | Vercel and `.env.local` | Not secret, but required. |
 | `ANTHROPIC_API_KEY` | platform.claude.com | Vercel and `.env.local` | Secret. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `npx web-push generate-vapid-keys`; the subject is `mailto:` and your address | Vercel and `.env.local` | The private key is secret. |
@@ -848,12 +929,15 @@ This chapter is for the owner. The keys never pass through a chat: you add them 
 | `CRON_SECRET` | Any long random string | Vercel and `.env.local` | Secret: the password of the morning run. |
 | `VITE_TOMTOM_API_KEY` (optional) | my.tomtom.com, Map Display API | Vercel | Built into the app, and locked to the app's domains. |
 | `VITE_ARCGIS_API_KEY` (optional) | ArcGIS Location Platform, Basemaps | Vercel | Built into the app; lock it to the app's address in the ArcGIS portal. Used only when the TomTom key is blank. |
+| `RESTORE_SUPABASE_URL`, `RESTORE_SERVICE_ROLE_KEY` (a restore only) | The new project's URL and secret key | `.env.restore` on the computer, while restoring (below) | Secret. |
+
+Supabase shows a project's keys under Settings → API Keys, and its Connect dialog shows the URL and the publishable key. A project made since November 2025 has a publishable and a secret key only. An older one may have only the legacy `anon` and `service_role` keys, long keys that begin with `eyJ`, which Supabase is deprecating by the end of 2026; Settings → API Keys then offers "Create new API keys", which adds the new pair beside them. The variables keep their names whichever kind the project has.
 
 The names are in `.env.example`. Vercel gives a changed value only to deployments made after the change, so redeploy after every change. Every `VITE_` value is built into the app, so the phone also needs **Reload** after the deploy. The Claude organisation must keep the default 30-day data retention; under zero data retention every call fails. The weather needs no key.
 
 ### A new installation
 
-1. **Supabase.** Create a project in West EU (Ireland): `vercel.json` runs the functions in Dublin beside it, and a project elsewhere needs `regions` there set to the Vercel region nearest it. In the SQL editor, run `supabase/schema.sql` once; it is for a new project only. Supabase no longer lets anyone use a new table until it is granted, so the script grants the tables to the app and to the functions itself: the project works whether "Automatically expose new tables and functions" was ticked when it was made or not, and it can stay unticked, as Supabase now sets it. If the run ends with a notice about the "owner photos" policy, add that policy from Storage → Policies: bucket `photos`, all operations for authenticated users, with both expressions set to `bucket_id = 'photos' and is_owner()`.
+1. **Supabase.** Create a project in West EU (Ireland): `vercel.json` runs the functions in Dublin beside it, and a project elsewhere needs `regions` there set to the Vercel region nearest it. Its URL, its publishable key and its secret key are the Supabase values in the table above. In the SQL editor, run `supabase/schema.sql` once; it is for a new project only. Supabase no longer lets anyone use a new table until it is granted, so the script grants the tables to the app and to the functions itself: the project works whether "Automatically expose new tables and functions" was ticked when it was made or not, and it can stay unticked, as Supabase now sets it. If the run ends with a notice about the "owner photos" policy, add that policy from Storage → Policies: bucket `photos`, all operations for authenticated users, with both expressions set to `bucket_id = 'photos' and is_owner()`.
 2. **The owner.** Under Authentication, create one user with an email and a password. In the SQL editor, run `insert into owners (user_id) select id from auth.users where email = '<your email>';` and check it with `select count(*) as owners from owners;`, which must say 1. If it says 0, the email did not match the user's: correct it and run the `insert` again. Under Sign In / Providers, turn off "Allow new users to sign up".
 3. **Claude.** Create an API key at platform.claude.com.
 4. **Web Push.** Generate a key pair once with `npx web-push generate-vapid-keys`.
@@ -899,6 +983,80 @@ select tablename, qual from pg_policies where schemaname = 'public' order by tab
 ```
 
 A line that reads `true` is a table set back to "any signed-in account": run the Phase 10 SQL again. "Allow new users to sign up" must be off, and Storage → Policies must show only the "owner photos" policy on the `photos` bucket, with `is_owner()` in both expressions.
+
+### Restoring a backup
+
+A backup file (chapter 10) goes back into a new Supabase project from a computer, with `scripts/restore.mjs`, Node 24 and the repository's packages installed (`npm install`, "Work on the app on a computer" below). The script refuses a project whose species, plants, photos, tasks, questions or planting checks hold a row the file does not, and it never changes a row already there. A project whose rows are all in the file passes, and `--write` adds the file's rows it lacks: the live project, named by mistake, could get back plants deleted since the backup. So before `--write`, read the `Target:` line and check that every table reads 0 in the target (below). Follow the steps in this order, so that the restore runs before anything else can write to the new project:
+
+1. **The project.** Create a new Supabase project, in West EU (Ireland), and run `supabase/schema.sql` in its SQL editor as it is, as in "A new installation", step 1, the notice about the "owner photos" policy included. `schema.sql` carries the grants that let the restore write the tables and the app read them.
+2. **Name it.** In the repository's folder, make a file named `.env.restore` with the new project's URL and its secret key (`sb_secret_…`, under Settings → API Keys; on an older project, the `service_role` key), not its publishable key (`sb_publishable_…`; the `anon` key on an older project), each on one line:
+
+   ```
+   RESTORE_SUPABASE_URL=https://<project>.supabase.co
+   RESTORE_SERVICE_ROLE_KEY=<the secret key>
+   ```
+
+   The file is git-ignored. The script takes the project from it alone, never from `.env.local` nor from the same names set in the shell; the variable `RESTORE_ENV_FILE` names another file instead, for the tests. Copy the backup file to the computer: the .json from the phone's Downloads, or the .txt from Drive.
+3. **Check.** From the repository's folder, run the check, which writes nothing (below):
+
+   ```bash
+   node scripts/restore.mjs <backup file>
+   ```
+
+4. **Restore.** Once the check is clean:
+
+   ```bash
+   node scripts/restore.mjs <backup file> --write
+   ```
+
+5. **The account.** In the new project, create the user under Authentication → Users, insert its `owners` row as in "A new installation", step 2, and turn off "Allow new users to sign up". The checks of "Check that only the owner gets in" apply to it too.
+6. **Vercel.** Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `OWNER_USER_ID` to the new project and account, then redeploy.
+7. **The phone.** Tap **Reload** and sign in. Then go to Settings → Reminders and tap **Turn off**, then **Turn on**: the card reads On already, from the phone's own subscription, but the new project holds none until it is turned on again.
+8. **The computer.** Point `.env.local` at the new project for work on a computer.
+
+Then delete `.env.restore`: it names the live project now.
+
+**What the check prints.** The file first: "File: OK (2431 rows in 8 tables)", or "File: refused" and what is wrong with it: not a Plant Care backup, another format, a missing table, a count unlike its rows, a key twice, or a row whose plant or species is not in the file. A file that is not JSON at all, such as one cut short on the way, gives "Cannot read … as a backup file: …". A refused file is never put back: use another backup. The file is checked before `.env.restore` is read. Without that file, or without its two names, the script says "Put RESTORE_SUPABASE_URL and RESTORE_SERVICE_ROLE_KEY in .env.restore". A quoted key that spans two lines is refused before anything is sent ("RESTORE_SERVICE_ROLE_KEY in .env.restore holds a line break: put the key on one line"); an unquoted one is cut at the break and reads as a wrong key. Then the project:
+
+```
+Target: <project>.supabase.co
+species: 41 in the file, 0 in the target, 0 already there
+…
+weather_days: 14 in the file, 0 in the target, 0 already there
+Nothing written. Run again with --write to restore.
+```
+
+`Target:` names the project the script would write into: make sure it is the new one. Each table gives its rows in the file, its rows in the project, and the file's rows the project already holds. On a new project every table reads 0 in the target, unless something wrote to `settings` or `weather_days` first, which is allowed (below). Anything else on the line, such as a mistyped `--write` or a second file, prints how to use the script and does nothing.
+
+**When it refuses.**
+
+- "plants: the target holds 3 rows of its own, not in the file", or the same for species, photos, tasks, questions or planting_checks: the project holds data of its own, and nothing is written. Read the `Target:` line again. Only if it is the project made for this restore and it should be empty, run the line printed after it, `truncate species, plants, photos, tasks, questions, planting_checks, settings, weather_days;`, in that project's SQL editor, then check again. Never run it in the live project: it empties all eight tables.
+- "…: the target could not be read: …": the table is not there (`supabase/schema.sql` was not run), the URL or the key is wrong, or there is no connection. With "permission denied for table …", first check that `.env.restore` holds the secret key (the `service_role` key on an older project), not the publishable key (the `anon` key on an older project), to which `supabase/schema.sql` opens no table. Only on a project made from an older `schema.sql`, which had no grants, run the `grant` lines of the current one in its SQL editor. "…: the target lacks a column of the file: …": the project's tables were not made from the current `supabase/schema.sql`. "The target could not be read: …" on its own is the same kind of fault, met while reading the keys. None of these brings the truncate line, since emptying the tables would not mend them.
+
+**What `--write` does.** The same check runs and prints first. Then the script goes table by table, in the order their links need: species, plants, photos, tasks, questions, planting_checks, settings, weather_days. It inserts the file's rows whose key the project lacks, 200 at a time, and never changes a row already there: a `settings` or `weather_days` row the new project wrote before the restore, such as the language or a day of weather, keeps its value, and the file's copy of it is skipped. After each table it reads the keys back, checks that every row of the file is there, and prints "tasks: 1250 written, 0 already there". Every column comes back as it was saved, ids and times included, so the tasks keep their rule keys and dates and the journals read as before. If the run stops part way, on a dropped connection for instance, it prints what failed, such as "tasks: the write failed after 200 of its 1250 rows: …", and "Run the same command again to finish": the same command skips what landed and writes the rest. At the end it prints "Restored. What is left:" and steps 5 to 8 above.
+
+**After the restore.**
+
+- The photos' records are back, but the new project's storage is empty: a photo shows only on a phone that still keeps a copy of it (chapter 12), and elsewhere its tile shows a sprout.
+- The rest of Settings comes back as it was: the zones, the rain skip, the language, the morning run's last record, the Claude usage and the derja words. The Last backup line shows the backup before the one restored, or "No backup yet" if it was the first, since a backup is recorded after its file is made: take a new backup once the app runs on the new project.
+
+### Try the restore once on a spare project
+
+A ★ step, once, after the version with the backup is deployed: a restore should have worked before the day it is needed. Production, Vercel and `.env.local` stay as they are.
+
+1. Take a backup on the phone and copy the file to the computer.
+2. Create a second, spare free project in Supabase and run `supabase/schema.sql` in it.
+3. Put the spare's URL and secret key in `.env.restore`.
+4. Run the check: `Target:` names the spare, and every table reads 0 in the target.
+5. Run it with `--write`, then run the check again: each table now reads the same number in the file and in the target, all of them already there.
+6. To look at the data, create a user and its `owners` row in the spare (step 5 of "Restoring a backup"), then start the app on the computer against the spare without touching `.env.local`. In PowerShell:
+
+   ```powershell
+   $env:VITE_SUPABASE_URL = "<the spare's URL>"; $env:VITE_SUPABASE_ANON_KEY = "<the spare's publishable key>"; npm run dev
+   ```
+
+   In a bash shell, put the two names before the command instead: `VITE_SUPABASE_URL=<…> VITE_SUPABASE_ANON_KEY=<…> npm run dev`. A value set in the shell wins over `.env.local`, for that window or that command only. Sign in with the spare's user and open Plants, the species and a few plants' journals. The functions do not run under `npm run dev`, so Refresh and the Claude calls fail there.
+7. Delete the spare project, and `.env.restore`.
 
 ### Check the morning run
 
@@ -959,7 +1117,7 @@ npm run dev
 - The identifications, the profiles and the diagnoses are in English whatever the app's language, and so are the task titles copied from a profile. The notifications and the morning run's notes follow the language chosen in Settings, English until one is chosen. A check before planting is written in the app's language, and Ask Claude answers in the language of the question.
 - A diagnosis sends one photo, and Ask Claude takes none.
 - A plant is added only through Capture, after a photo and its identification: there is no form to add one by name alone.
-- There is no bulk move of plants to a zone, and no filter by zone or species beyond the search.
+- Move to zone (chapter 7) is the only change made to several plant records at once: they cannot be deleted together or moved to the other site together.
 - A plant cannot be moved to another species: delete it and capture it again. A plant has no cultivar of its own; it shows its profile's.
 - The care calendar belongs to the species: no plant can have a schedule of its own.
 - Once you edit any part of a profile, the care calendar and the pests included, a rewrite by Claude no longer refreshes that part, and the app has no button to hand it back.
@@ -967,5 +1125,5 @@ npm run dev
 - Only the newest planting check of a species can be opened again.
 - No screen lists every plant's tasks beyond the coming week: a plant's Calendar tab shows its next twelve, and **Export tasks** holds them all.
 - The rain is Open-Meteo's model, not a gauge, and one forecast serves both sites.
-- The Plants list, the map and the tag sheet read up to 1,000 plant records, and Today reads up to 1,000 tasks for its week.
-- The exports hold the plants and the tasks only; there is no other backup in the app.
+- Today reads up to 1,000 tasks for its week.
+- The backup holds no photo files: a lost project loses its images, and a restore brings back the photos' records without them. A backup is taken and shared by hand from Settings; the app makes none by itself. It is put back only from a computer (chapter 15), and the script refuses a project whose species, plants, photos, tasks, questions or planting checks hold a row the file does not; it never changes a row already there.

@@ -64,6 +64,27 @@ export const SITE_ZOOM = 17;
 /** The map's deepest zoom; past the imagery's own levels the tiles are enlarged. */
 export const MAP_MAX_ZOOM = 20;
 
+/** A pin's icon is a square of this many px, anchored at its centre. */
+export const PIN_ICON_PX = 40;
+/**
+ * Room kept clear around a selected pin's centre on the Plants map: at most `top` px under the map's top
+ * (the tools sit there), `side` px from its sides, and `aboveCard` px above the pin's card, which covers
+ * the foot of the map (half the icon and a gap).
+ */
+export const PIN_MARGIN = { top: 64, side: 24, aboveCard: 32 };
+
+/**
+ * How far under the map's top a selected pin's centre is kept, from the room its card leaves: 64 px while
+ * the card leaves that much, less as the card takes the room (the map's height less the card and the gap
+ * above it), so the top of the room never passes its foot and the pin's icon ends above the card. Never
+ * under half the icon, so the icon stays inside the map: the pin clears the card whenever the map is at
+ * least 52 px taller than it.
+ */
+export function pinTopMargin(mapHeight: number, cardHeight: number): number {
+  const room = mapHeight - cardHeight - PIN_MARGIN.aboveCard;
+  return Math.max(PIN_ICON_PX / 2, Math.min(PIN_MARGIN.top, room));
+}
+
 /**
  * Where a plant's position sheet opens: on the plant when it has a position, otherwise in the
  * middle of the other positioned plants of its site, otherwise on the town.

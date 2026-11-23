@@ -1,8 +1,9 @@
 // An in-memory stand-in for the supabase-js query builder, enough for the task expansion, the
 // digest and the app's task writes: filters, ordering, range paging, the 1,000-row cap PostgREST
 // applies to every response, embeds (`species(care_calendar)`, `plant:plants(tag, site)`), inserts,
-// upserts with onConflict, updates, deletes and the unique constraints of the schema (23505).
-// Not a full PostgREST: only what the code under test uses.
+// upserts with onConflict, updates, deletes and the unique constraints of the schema (23505), and, when
+// a test asks for them, its foreign keys on inserts (23503). Not a full PostgREST: only what the code
+// under test uses.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Row = Record<string, unknown>;
@@ -17,6 +18,7 @@ export interface MockState {
   weather_days: Row[];
   push_subscriptions: Row[];
   settings: Row[];
+  owners: Row[];
   /** Storage objects of the photos bucket, by path. */
   objects: Set<string>;
   /** The paths of each signing request (`createSignedUrls`) made on the bucket, in order. */
@@ -28,6 +30,8 @@ export interface MockOptions {
   rowCap?: number;
   /** Called with every query before it runs (to count requests or inject failures). */
   onQuery?: (q: QueryInfo) => void;
+  /** Inserts and upserts check the schema's foreign keys and answer 23503, as Postgres does. Off by default: most tests seed a child alone. */
+  foreignKeys?: boolean;
 }
 
 export interface QueryInfo {
@@ -44,6 +48,15 @@ interface Order {
 
 /** Foreign keys the embeds follow: the child row's column that names the parent. */
 const FK: Record<string, string> = { species: "species_id", plants: "plant_id" };
+
+/** The schema's foreign keys, per child table, that inserts check when `foreignKeys` is on. */
+const REFERENCES: Record<string, { column: string; parent: "species" | "plants" }> = {
+  plants: { column: "species_id", parent: "species" },
+  photos: { column: "plant_id", parent: "plants" },
+  tasks: { column: "plant_id", parent: "plants" },
+  questions: { column: "plant_id", parent: "plants" },
+  planting_checks: { column: "species_id", parent: "species" },
+};
 
 /** Unique constraints besides the primary key, per table. */
 const UNIQUE: Record<string, string[][]> = {
@@ -124,6 +137,7 @@ export function makeState(partial: Partial<MockState> = {}): MockState {
     weather_days: [],
     push_subscriptions: [],
     settings: [],
+    owners: [],
     objects: new Set<string>(),
     signed: [],
     ...partial,
@@ -387,6 +401,15 @@ class Builder implements PromiseLike<Result> {
     }
 
     // insert / upsert
+    const reference = this.options.foreignKeys ? REFERENCES[this.table] : undefined;
+    if (reference) {
+      // Checked before any row goes in, so a refused statement leaves the table as it was. The columns
+      // are `not null` in the schema, so a row without one has no parent either.
+      const parents = new Set(this.state[reference.parent].map((p) => p.id));
+      if (this.payload.some((row) => !parents.has(row[reference.column]))) {
+        return { data: null, error: { code: "23503", message: `insert or update on table "${this.table}" violates foreign key constraint "${this.table}_${reference.column}_fkey"` } };
+      }
+    }
     const written: Row[] = [];
     for (const incoming of this.payload) {
       const row: Row = { ...defaults(this.table), ...incoming };
@@ -498,7 +521,7 @@ export function makeClient(state: MockState, options: MockOptions = {}): Supabas
 export const sharedState: MockState = makeState();
 
 export function resetState(state: MockState): void {
-  for (const table of ["plants", "species", "tasks", "photos", "questions", "planting_checks", "weather_days", "push_subscriptions", "settings"] as const) state[table].length = 0;
+  for (const table of ["plants", "species", "tasks", "photos", "questions", "planting_checks", "weather_days", "push_subscriptions", "settings", "owners"] as const) state[table].length = 0;
   state.objects.clear();
   state.signed.length = 0;
 }

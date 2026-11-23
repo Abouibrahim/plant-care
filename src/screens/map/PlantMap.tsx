@@ -1,37 +1,47 @@
 // The Plants screen's map (Phase 9): a pin per plant with a position, coloured by what is due, a card
 // for the pin tapped, the phone's own position on request, and the count of plants still without
-// one. Loaded lazily with Leaflet; the Plants screen passes the plants its filter and search keep.
+// one. Loaded lazily with Leaflet; the Plants screen passes the plants its site, zone, species and
+// search keep (Phase 19).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Layers, LocateFixed, X } from "lucide-react";
 import { t } from "../../i18n";
-import { boundsOf, hasPosition, pinStates, TOWN_ZOOM, TREE_ZOOM, type PinState } from "../../lib/map";
+import { boundsOf, hasPosition, PIN_MARGIN, pinStates, pinTopMargin, TOWN_ZOOM, TREE_ZOOM, type PinState } from "../../lib/map";
 import { COARSE_M, LocateError, locate, type Fix } from "../../lib/location";
 import { dueState, sortByDue } from "../../lib/today";
 import { TOWN } from "../../lib/weather";
 import { PhotoImg } from "../../components/PhotoImg";
 import { TypePill } from "../../components/TypeIcon";
 import { addTiles, createMap, drawMe, HAS_SATELLITE, L, pinIcon, readLayer, removeMap, writeLayer } from "./leaflet";
-import type { LatestPhoto, PlantWithSpecies, TaskWithPlant } from "../../types";
+import type { DueMark, LatestPhoto, PlantListItem } from "../../types";
 
-/** Tasks listed on a pin's card before "+N more": two keep the card short enough for the pin to show above it on a small phone. */
-const CARD_TASKS = 2;
+/**
+ * A map element under this height is short (Phase 9's own floor): on a 360 × 740 phone it is 262 px when a
+ * site's zone row sits above it. The pin's card then covers most of the map, so it lists fewer tasks
+ * (CARD_TASKS) and leaves more of the map above it.
+ */
+const SHORT_MAP_PX = 300;
+/**
+ * Tasks listed on a pin's card before "+N more". Two on a map of 300 px or more, as in Phase 9: the card is
+ * about 175 px with none, 195 with two and 215 with two and "+N more". One on a short map, where two would
+ * leave almost none of the map in sight: the card stays at about 186 px with one task and "+N more". The
+ * selected pin's place follows the card's real height, whatever it lists (pinTopMargin in lib/map.ts).
+ */
+const CARD_TASKS = { tall: 2, short: 1 };
 const LEGEND: PinState[] = ["overdue", "today", "open", "none"];
-/** Room kept clear around a selected pin: the tools above it, the card's own height below it. */
-const PIN_MARGIN = { top: 64, side: 24, aboveCard: 32 };
 
 /** Whether the tasks behind the pin colours have arrived. */
 export type DueStatus = "loading" | "ready" | "failed";
 
 interface Props {
-  /** The plants the Plants screen's filter and search keep, with or without a position. */
-  plants: PlantWithSpecies[];
+  /** The plants the Plants screen's site, zone, species and search keep, with or without a position. */
+  plants: PlantListItem[];
   photos: Map<string, LatestPhoto>;
-  /** Pending tasks due by today (late, due today, open windows). */
-  due: TaskWithPlant[];
+  /** Pending tasks due by today (late, due today, open windows), as `listDueMarks` reads them. */
+  due: DueMark[];
   dueStatus: DueStatus;
   today: string;
-  /** Whether a site chip or the search narrows the plants (for the "none placed" note). */
+  /** Whether the site, zone, species or search narrows the plants (for the "none placed" note). */
   filtering: boolean;
   /** A plant to centre on with its card open (from the plant page's "Show on map"). */
   focusId: string | null;
@@ -55,6 +65,11 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
   const [locating, setLocating] = useState(false);
   const [locateNote, setLocateNote] = useState<string | null>(null);
   const [layerNote, setLayerNote] = useState<string | null>(null);
+  // Whether the map element is under SHORT_MAP_PX tall: follows a rotation or the zone row appearing.
+  // It sets the card's tasks and runs the pan again; the pin's room is read from the heights in the pan.
+  const [shortMap, setShortMap] = useState(false);
+  const size = shortMap ? "short" : "tall";
+  const cardTasks = CARD_TASKS[size];
 
   const placed = useMemo(() => plants.filter(hasPosition), [plants]);
   const missing = plants.length - placed.length;
@@ -72,8 +87,12 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
     pinsRef.current = L.layerGroup().addTo(map);
     meRef.current = L.layerGroup().addTo(map);
     map.on("click", () => setSelected(null));
-    // The container gets its size after the lazy chunk mounts, and again on rotation.
-    const resize = new ResizeObserver(() => map.invalidateSize());
+    // The container gets its size after the lazy chunk mounts, and again on rotation or when the zone row
+    // above it comes or goes; the card's tasks follow its height.
+    const resize = new ResizeObserver(() => {
+      map.invalidateSize();
+      setShortMap(el.clientHeight > 0 && el.clientHeight < SHORT_MAP_PX);
+    });
     resize.observe(el);
     return () => {
       resize.disconnect();
@@ -133,21 +152,25 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
 
   const plant = selected ? placed.find((p) => p.id === selected) : undefined;
   const plantTasks = plant ? sortByDue(due.filter((task) => task.plant_id === plant.id && dueState(task, today) !== "upcoming"), today) : [];
-  const cardRows = Math.min(plantTasks.length, CARD_TASKS + 1);
+  const cardRows = Math.min(plantTasks.length, cardTasks + 1);
 
   // The card covers the foot of the map: once it is drawn (and again when its tasks arrive and it
-  // grows), the selected pin moves up into the part of the map left in sight.
+  // grows, or when the map turns short or tall), the selected pin moves up into the part of the map left in sight.
+  // panInside keeps the pin's centre in the box between the two paddings, and it sorts the box's corners, so a
+  // top under the foot would put the pin behind the card: the top is worked out from the room the card leaves,
+  // read here from the map's own size and the card as drawn (a name that wraps makes it taller).
   useEffect(() => {
     const map = mapRef.current;
     const card = cardRef.current;
     if (!map || !card || !plant) return;
+    const cardHeight = card.offsetHeight;
     map.panInside([plant.lat, plant.lng], {
-      paddingTopLeft: [PIN_MARGIN.side, PIN_MARGIN.top],
-      paddingBottomRight: [PIN_MARGIN.side, card.offsetHeight + PIN_MARGIN.aboveCard],
+      paddingTopLeft: [PIN_MARGIN.side, pinTopMargin(map.getSize().y, cardHeight)],
+      paddingBottomRight: [PIN_MARGIN.side, cardHeight + PIN_MARGIN.aboveCard],
     });
-    // Moves only for a new selection or a card that changed size, not for every new list of plants.
+    // Moves only for a new selection, a card that changed size or a map that turned short or tall, not for every new list of plants.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, cardRows, dueStatus]);
+  }, [selected, cardRows, dueStatus, size]);
 
   function switchLayer() {
     const next = layer === "satellite" ? "street" : "satellite";
@@ -213,14 +236,14 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
                   <div className="muted small">{t.map.legend.none}</div>
                 ) : (
                   <div style={{ marginTop: 4 }}>
-                    {plantTasks.slice(0, CARD_TASKS).map((task) => (
+                    {plantTasks.slice(0, cardTasks).map((task) => (
                       <div key={task.id} className="row small" style={{ gap: 6, marginTop: 2 }}>
                         <span className={`pin-dot-inline pin-${dueState(task, today)}`} aria-hidden />
                         <TypePill type={task.type} />
                         <span className="clamp-1">{task.title}</span>
                       </div>
                     ))}
-                    {plantTasks.length > CARD_TASKS && <div className="muted small">{t.map.more(plantTasks.length - CARD_TASKS)}</div>}
+                    {plantTasks.length > cardTasks && <div className="muted small">{t.map.more(plantTasks.length - cardTasks)}</div>}
                   </div>
                 )}
               </div>
@@ -243,9 +266,11 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
           </span>
         ))}
       </div>
+      {/* A line with a button keeps its text beside it (`grow`), wrapped there if need be, so the line stays one
+          button high in either language: "Show them" ends a few pixels above the tab bar on a 360 × 740 phone. */}
       {dueStatus === "failed" && (
         <p className="row between wrap small" style={{ gap: 8 }}>
-          <span className="muted">{t.map.tasksFailed}</span>
+          <span className="muted grow">{t.map.tasksFailed}</span>
           <button type="button" className="link small" onClick={onRetryDue}>
             {t.common.retry}
           </button>
@@ -255,7 +280,7 @@ export default function PlantMap({ plants, photos, due, dueStatus, today, filter
       {layerNote && <p className="small muted">{layerNote}</p>}
       {missing > 0 && (
         <p className="row between wrap small" style={{ gap: 8 }}>
-          <span className="muted">{t.map.missing(missing)}</span>
+          <span className="muted grow">{t.map.missing(missing)}</span>
           <button type="button" className="link small" onClick={onShowMissing}>
             {t.map.showMissing}
           </button>

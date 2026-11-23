@@ -1,15 +1,17 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Bell,
   CircleUser,
   CloudSun,
   Coins,
+  DatabaseBackup,
   Download,
   Info,
   Languages,
   LogOut,
   MapPin,
   Plus,
+  Share2,
   Smartphone,
   Sprout,
   X,
@@ -20,9 +22,13 @@ import { Spinner } from "../components/Spinner";
 import { SiteLabel } from "../components/TypeIcon";
 import { lang, LANGS, storedLang, storeLang, t, type Lang } from "../i18n";
 import { useAuth } from "../lib/auth-context";
+import { BACKUP_LAST_KEY, BackupRefused, lastBackupLine, takeBackup, type BackupProgress } from "../lib/backup";
+import { BACKUP_TABLES, backupFileName } from "../lib/backupFile";
+import { downloadText } from "../lib/csv";
 import { localIsoDate, toLocalDate } from "../lib/dates";
 import {
   emptyZones,
+  getSetting,
   listWeather,
   loadDailyRecord,
   loadDailyStart,
@@ -34,12 +40,14 @@ import {
   saveLang,
   saveWeatherSettings,
   saveZones,
+  setSetting,
   SettingsUnavailable,
   WeatherUnavailable,
 } from "../lib/db";
 import { describeError } from "../lib/errors";
 import { exportPlantsCsv, exportTasksCsv, type ExportResult } from "../lib/export";
 import { syncLangWithServer } from "../lib/langSync";
+import { canShareFiles, shareFile } from "../lib/share";
 import { storeTaskDerja, taskDerjaOn } from "../lib/taskDerja";
 import { disablePush, enablePush, getPushState, PushError, type PushState } from "../lib/push";
 import { runState } from "../lib/record";
@@ -689,11 +697,144 @@ function ZonesCard() {
 
 type ExportKind = "plants" | "tasks";
 
-/** The two CSV downloads, with the row count and file name of the last one, or its error. */
-function ExportCard() {
+/**
+ * A backup handed to Downloads, kept for its note and for Share until a new backup is saved or
+ * Settings is left: a run that fails or is refused leaves it in place.
+ */
+interface SavedBackup {
+  /** The file's name in Downloads. */
+  file: string;
+  /** The day in that name, which the shared copy's name takes too. */
+  day: string;
+  rows: number;
+  text: string;
+  /** Whether this phone's share sheet takes files, so Share shows. */
+  shareable: boolean;
+}
+
+/** A second tap on Share this soon after the first opens no second sheet, as on Today. */
+const SHARE_TAP_MS = 1000;
+
+/** What the card says when a backup saved nothing: a refusal in its own words, any other failure with its reason. */
+function backupFailure(err: unknown): { kind: "warn" | "error"; text: string } {
+  if (err instanceof BackupRefused) return { kind: "warn", text: { notOwner: t.app.notOwner, empty: t.backup.empty, changed: t.backup.changed }[err.reason] };
+  return { kind: "error", text: t.backup.failed(describeError(err)) };
+}
+
+/** The Last backup line from its settings row; null when the row cannot be read, so no line shows rather than a false "No backup yet". */
+async function readLastBackup(): Promise<{ text: string; warn: boolean } | null> {
+  try {
+    return lastBackupLine(await getSetting<unknown>(BACKUP_LAST_KEY), localIsoDate());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The two CSV downloads, and the full backup (Phase 19): every table the app needs to come back in a
+ * new project, in one JSON file handed to Downloads like the CSV files, then to the share sheet as a
+ * .txt on a tap of its own, with the date of the last one. One job runs at a time; its button stays
+ * at full strength while it runs, the others dimmed. A backup still reading when Settings is left is
+ * dropped: its reads stop, and nothing is saved or recorded.
+ */
+function BackupCard() {
   const s = t.settings.export;
-  const [busy, setBusy] = useState<ExportKind | null>(null);
+  const B = t.backup;
+  const [busy, setBusy] = useState<ExportKind | "backup" | null>(null);
   const [note, setNote] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+  const [saved, setSaved] = useState<SavedBackup | null>(null);
+  const [failure, setFailure] = useState<{ kind: "warn" | "error"; text: string } | null>(null);
+  const [shareFailed, setShareFailed] = useState(false);
+  const [last, setLast] = useState<{ text: string; warn: boolean } | null>(null);
+  const mountedRef = useRef(true);
+  const lastRead = useRef(0);
+  const shareCooling = useRef(false);
+  /** Moves on with each share and each backup saved: only the latest share of the file on screen may say it failed. */
+  const shareSeq = useRef(0);
+
+  /** Reads the Last backup line; only the latest read is shown, so the one on opening never covers the one after a backup. */
+  const readLast = useCallback(() => {
+    lastRead.current += 1;
+    const read = lastRead.current;
+    void readLastBackup().then((line) => {
+      if (mountedRef.current && read === lastRead.current) setLast(line);
+    });
+  }, []);
+
+  useEffect(() => {
+    const mounted = mountedRef;
+    mounted.current = true;
+    readLast();
+    return () => {
+      mounted.current = false;
+    };
+  }, [readLast]);
+
+  async function backUp() {
+    if (busy) return;
+    const now = new Date();
+    setBusy("backup");
+    setProgress({ table: BACKUP_TABLES[0].name, rows: 0 });
+    // The earlier backup's note and Share stay through this run, and after it unless this run saves a
+    // new file; a refusal or a failed share from before goes.
+    setFailure(null);
+    setShareFailed(false);
+    let record: { at: string; rows: number };
+    try {
+      const taken = await takeBackup((p) => {
+        // Settings was left: throwing here ends the reads, and the backup is dropped.
+        if (!mountedRef.current) throw new Error("Settings was left during the backup");
+        setProgress(p);
+      }, now);
+      if (!mountedRef.current) return;
+      const day = localIsoDate(now);
+      const file = backupFileName(day, "json");
+      downloadText(file, taken.text, "application/json");
+      // The new file replaces the earlier one's note; a share of that one still open says nothing now.
+      shareSeq.current += 1;
+      setSaved({ file, day, rows: taken.rows, text: taken.text, shareable: canShareFiles() });
+      setShareFailed(false);
+      record = { at: taken.file.made_at, rows: taken.rows };
+    } catch (err) {
+      if (mountedRef.current) setFailure(backupFailure(err));
+      return;
+    } finally {
+      if (mountedRef.current) {
+        setBusy(null);
+        setProgress(null);
+      }
+    }
+    // The row the Last backup line reads, written once the file is saved, even if Settings is left
+    // meanwhile: a write that fails does not undo the backup.
+    try {
+      await setSetting(BACKUP_LAST_KEY, record, AbortSignal.timeout(SETTING_WRITE_TIMEOUT_MS));
+    } catch {
+      // the line read below shows what the table holds
+    }
+    if (mountedRef.current) readLast();
+  }
+
+  /**
+   * The saved backup to the share sheet as a .txt, asked for within the tap, during a new backup too;
+   * a dismissed sheet changes nothing. A refusal is said in the app's words: the browser's message
+   * (NotAllowedError, InvalidStateError) is English whatever the app's language.
+   */
+  async function share() {
+    if (!saved || shareCooling.current) return;
+    shareCooling.current = true;
+    window.setTimeout(() => {
+      shareCooling.current = false;
+    }, SHARE_TAP_MS);
+    shareSeq.current += 1;
+    const seq = shareSeq.current;
+    setShareFailed(false);
+    try {
+      await shareFile(backupFileName(saved.day, "txt"), saved.text);
+    } catch {
+      if (mountedRef.current && seq === shareSeq.current) setShareFailed(true);
+    }
+  }
 
   async function run(kind: ExportKind) {
     if (busy) return;
@@ -713,8 +854,8 @@ function ExportCard() {
     <div className="card">
       <CardHead icon={Download} tone="plum" title={s.title} />
       <p className="small">{s.body}</p>
-      <div className="row" style={{ marginBottom: note ? 10 : 0 }}>
-        <button type="button" className="grow" disabled={busy !== null} onClick={() => void run("plants")}>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <button type="button" className={busy === "plants" ? "grow running" : "grow"} disabled={busy !== null} onClick={() => void run("plants")}>
           {busy === "plants" ? (
             <Spinner label={s.working} />
           ) : (
@@ -724,7 +865,7 @@ function ExportCard() {
             </>
           )}
         </button>
-        <button type="button" className="grow" disabled={busy !== null} onClick={() => void run("tasks")}>
+        <button type="button" className={busy === "tasks" ? "grow running" : "grow"} disabled={busy !== null} onClick={() => void run("tasks")}>
           {busy === "tasks" ? (
             <Spinner label={s.working} />
           ) : (
@@ -736,6 +877,47 @@ function ExportCard() {
         </button>
       </div>
       {note && <Banner kind={note.kind}>{note.text}</Banner>}
+      <button type="button" className={busy === "backup" ? "block running" : "block"} disabled={busy !== null} onClick={() => void backUp()}>
+        {busy === "backup" && progress ? (
+          <Spinner label={B.reading(B.tables[progress.table], progress.rows)} />
+        ) : (
+          <>
+            <DatabaseBackup size={18} aria-hidden />
+            {B.run}
+          </>
+        )}
+      </button>
+      {(failure || saved || shareFailed || last) && (
+        <div style={{ marginTop: 12 }}>
+          {/* A run that saved nothing says so first, under its button; the earlier file's note and Share stay below. */}
+          {failure && <Banner kind={failure.kind}>{failure.text}</Banner>}
+          {saved && (
+            <Banner kind="info">
+              <div className="row between wrap">
+                {/* The file name breaks anywhere, so it never runs under the button. */}
+                <span className="grow" style={{ overflowWrap: "anywhere" }}>
+                  {B.saved(saved.file, saved.rows)}
+                </span>
+                {saved.shareable && (
+                  <button type="button" className="link small" onClick={() => void share()}>
+                    <Share2 size={18} aria-hidden />
+                    {B.share}
+                  </button>
+                )}
+              </div>
+            </Banner>
+          )}
+          {shareFailed && <Banner kind="error">{B.shareFailed}</Banner>}
+          {last &&
+            (last.warn ? (
+              <Banner kind="warn">{last.text}</Banner>
+            ) : (
+              <p className="small muted" style={{ margin: 0 }}>
+                {last.text}
+              </p>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -762,8 +944,8 @@ export function SettingsScreen() {
       <WeatherSettingsCard />
       <LanguageCard />
       <TaskDerjaCard />
+      <BackupCard />
       <ZonesCard />
-      <ExportCard />
       <UsageCard />
 
       <div className="card">
