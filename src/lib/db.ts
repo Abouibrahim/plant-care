@@ -9,7 +9,7 @@ import type { BackupRow, BackupTable } from "./backupFile";
 import { WRITE_TIMEOUT_MS } from "./offline";
 import { parseDailyRecord, parseDailyStart } from "./record";
 import { parseLedger } from "./usage";
-import { weatherSettings, type SprayTreatment } from "./weather";
+import { sprayHoursFrom, weatherSettings, type SprayTreatment } from "./weather";
 import { t, type Lang } from "../i18n";
 import type { AppWord, Correction, DerjaKind, SpeciesWords } from "../types";
 import {
@@ -35,9 +35,11 @@ import {
   type PlantingCheckRow,
   type PlantWithSpecies,
   type Question,
+  SPRAY_HOURS_KEY,
   type Site,
   type Species,
   type SpeciesProfile,
+  type SprayHours,
   type Task,
   type TaskStatus,
   type TaskType,
@@ -1178,6 +1180,11 @@ export async function listRecentTreatments(sinceIso: string): Promise<SprayTreat
 }
 
 export const WEATHER_KEY = "weather";
+
+/** The graded spray hours the last fetch wrote (0.20.0); null when the row is missing or malformed. */
+export async function loadSprayHours(): Promise<SprayHours | null> {
+  return sprayHoursFrom(await getSetting<unknown>(SPRAY_HOURS_KEY));
+}
 
 export async function loadWeatherSettings(): Promise<WeatherSettings> {
   return weatherSettings(await getSetting<unknown>(WEATHER_KEY));

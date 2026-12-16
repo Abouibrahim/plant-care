@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { en, type Strings } from "../src/i18n/en.js";
 import { addDays } from "../src/lib/dates.js";
 import { rainDecision, TOWN, upcomingAlerts, weatherSettings, type RainDecision } from "../src/lib/weather.js";
-import type { PushMessage, SprayWindow, WeatherDay, WeatherPoint, WeatherSettings } from "../src/types.js";
+import { SPRAY_HOURS_KEY, type PushMessage, type SprayHour, type SprayHours, type SprayWindow, type WeatherDay, type WeatherPoint, type WeatherSettings } from "../src/types.js";
+import { upsertSetting } from "./_derja.js";
 
 export const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 /** Days before today the request asks for: the rain skip needs two, the Claude context seven. */
@@ -28,6 +29,13 @@ const SPRAY_MAX_GUST_KMH = 25;
 const SPRAY_DRY_HOURS = 6;
 const SPRAY_RAIN_MM = 0.5;
 const SPRAY_MIN_HOURS = 2;
+/**
+ * Past the good limits an hour is fair up to these (usable with care: oils may scorch, the spray
+ * drifts), and poor beyond them. Rain within the six hours is always poor.
+ */
+const SPRAY_FAIR_MAX_C = 32;
+const SPRAY_FAIR_MAX_WIND_KMH = 20;
+const SPRAY_FAIR_MAX_GUST_KMH = 30;
 
 const DAILY = [
   "temperature_2m_max",
@@ -120,10 +128,13 @@ function hourLabel(hour: number): string {
   return `${String(hour).padStart(2, "0")}:00`;
 }
 
-/** The hours of one day that suit spraying, joined into windows of SPRAY_MIN_HOURS or more. */
-export function sprayWindows(hourly: NonNullable<OpenMeteo["hourly"]>, day: string): SprayWindow[] {
+/**
+ * Each hour of one day from SPRAY_FIRST_HOUR to SPRAY_LAST_HOUR graded for spraying: good, fair or
+ * poor, with the leading reason when it is not good (rain first, then wind, gusts, heat) and its figure.
+ */
+export function sprayHours(hourly: NonNullable<OpenMeteo["hourly"]>, day: string): SprayHour[] {
   const times = (hourly.time ?? []) as unknown[];
-  const good: number[] = [];
+  const out: SprayHour[] = [];
   for (let i = 0; i < times.length; i++) {
     const time = times[i];
     if (typeof time !== "string" || !time.startsWith(`${day}T`)) continue;
@@ -134,8 +145,6 @@ export function sprayWindows(hourly: NonNullable<OpenMeteo["hourly"]>, day: stri
     const temp = at(hourly.temperature_2m, i);
     const wind = at(hourly.wind_speed_10m, i);
     const gust = Math.max(at(hourly.wind_gusts_10m, i) ?? 0, at(hourly.wind_gusts_10m, i + 1) ?? 0);
-    if (temp === null || wind === null || temp > SPRAY_MAX_C || wind > SPRAY_MAX_WIND_KMH) continue;
-    if (gust > SPRAY_MAX_GUST_KMH) continue;
     // Rain in this hour or the next six washes the spray off; an unknown hour counts as wet.
     let rain = 0;
     let known = true;
@@ -148,9 +157,27 @@ export function sprayWindows(hourly: NonNullable<OpenMeteo["hourly"]>, day: stri
       }
       rain += p;
     }
-    if (!known || rain >= SPRAY_RAIN_MM) continue;
-    good.push(hour);
+    const poor = (why: SprayHour["why"], value: number | null): SprayHour => ({ hour, grade: "poor", why, value });
+    const fair = (why: SprayHour["why"], value: number): SprayHour => ({ hour, grade: "fair", why, value });
+    const round = (v: number) => Math.round(v * 10) / 10;
+    if (temp === null || wind === null || !known) out.push(poor("data", null));
+    else if (rain >= SPRAY_RAIN_MM) out.push(poor("rain", round(rain)));
+    else if (wind > SPRAY_FAIR_MAX_WIND_KMH) out.push(poor("wind", Math.round(wind)));
+    else if (gust > SPRAY_FAIR_MAX_GUST_KMH) out.push(poor("gust", Math.round(gust)));
+    else if (temp > SPRAY_FAIR_MAX_C) out.push(poor("heat", Math.round(temp)));
+    else if (wind > SPRAY_MAX_WIND_KMH) out.push(fair("wind", Math.round(wind)));
+    else if (gust > SPRAY_MAX_GUST_KMH) out.push(fair("gust", Math.round(gust)));
+    else if (temp > SPRAY_MAX_C) out.push(fair("heat", Math.round(temp)));
+    else out.push({ hour, grade: "good", why: null, value: null });
   }
+  return out;
+}
+
+/** The hours of one day that suit spraying (graded good), joined into windows of SPRAY_MIN_HOURS or more. */
+export function sprayWindows(hourly: NonNullable<OpenMeteo["hourly"]>, day: string): SprayWindow[] {
+  const good = sprayHours(hourly, day)
+    .filter((h) => h.grade === "good")
+    .map((h) => h.hour);
   const windows: SprayWindow[] = [];
   let start = -1;
   let prev = -1;
@@ -200,6 +227,19 @@ export function parseForecast(raw: OpenMeteo, todayIso: string, point: WeatherPo
   return rows;
 }
 
+/** The graded spray hours of today and the next two days, for the settings row SPRAY_HOURS_KEY. */
+export function parseSprayHours(raw: OpenMeteo, todayIso: string, fetchedAt: string): SprayHours {
+  const days: Record<string, SprayHour[]> = {};
+  if (raw.hourly) {
+    for (let k = 0; k < SPRAY_DAYS; k++) {
+      const day = addDays(todayIso, k);
+      const hours = sprayHours(raw.hourly, day);
+      if (hours.length > 0) days[day] = hours;
+    }
+  }
+  return { fetched_at: fetchedAt, days };
+}
+
 /** Writes the rows, one per date; `skipped` is left out so a refresh keeps what the 06:00 rain skip counted. */
 export async function storeWeather(db: SupabaseClient, days: WeatherDay[]): Promise<void> {
   if (days.length === 0) return;
@@ -227,6 +267,9 @@ export async function refreshWeather(
   const days = parseForecast(raw, todayIso, point, fetchedAt);
   if (days.length === 0) throw new Error("Open-Meteo returned no days");
   await storeWeather(db, days);
+  // Today's spraying line reads the graded hours from a settings row; without it the line falls
+  // back to the windows on the rows, so a failed write is logged and never fails the fetch.
+  await upsertSetting(db, SPRAY_HOURS_KEY, parseSprayHours(raw, todayIso, fetchedAt));
   return { days, point };
 }
 

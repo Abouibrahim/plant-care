@@ -2,7 +2,7 @@
 
 Single-user plant-care app for Mohamed: photograph a plant at the backyard (walled garden at home) or at the farm (borgdanet, Menzel Bouzelfa, Cap Bon, Tunisia), identify it with the Claude API, store a species profile written for Cap Bon conditions, and get reminders for water, pruning, feeding, mulching, harvest, pest scouting, propagation and protection.
 
-`docs/SPEC.md` is the design agreed on 2026-10-23; this file turns it into working rules, and `docs/DECISIONS.md` records every deviation from either, with its reason (the few that had no entry before, such as the spec's email fallback and digest time, are gathered in its entry of 2026-11-01). Phases 1 to 19 are built (0.19.0). `docs/USER-GUIDE.md` describes the app as it is, and `PHASE19.md` is the latest milestone. `docs/REVIEW-2026-10-30.md` is the review of 0.9.0: Phase 10 built its items 1.2, 3.1 to 3.3, 4.3, 6.1 and 6.2, Phase 14 its items 2.1, 2.3, 3.5, 4.2 and 5.3, Phase 15 its items 2.5, 4.1 and 7.1 and the error-text part of 7.2, Phase 19 its items 6.3 and 6.5, and the rest are still open, though the file itself still says nothing is implemented. Each phase has its `PHASE<n>.md`: the plan, the ★ setup steps Mohamed does, the build list and the acceptance tests.
+`docs/SPEC.md` is the design agreed on 2026-10-23; this file turns it into working rules, and `docs/DECISIONS.md` records every deviation from either, with its reason (the few that had no entry before, such as the spec's email fallback and digest time, are gathered in its entry of 2026-11-01). Phases 1 to 20 are built (0.20.0). `docs/USER-GUIDE.md` describes the app as it is, and `PHASE20.md` is the latest milestone (Phase 20, spraying conditions on Today, is the first quick win of the upgrade plan of 2026-12-14). `docs/REVIEW-2026-10-30.md` is the review of 0.9.0: Phase 10 built its items 1.2, 3.1 to 3.3, 4.3, 6.1 and 6.2, Phase 14 its items 2.1, 2.3, 3.5, 4.2 and 5.3, Phase 15 its items 2.5, 4.1 and 7.1 and the error-text part of 7.2, Phase 19 its items 6.3 and 6.5, and the rest are still open, though the file itself still says nothing is implemented. Each phase has its `PHASE<n>.md`: the plan, the ★ setup steps Mohamed does, the build list and the acceptance tests.
 
 ## Decisions already made (do not reopen)
 
@@ -24,7 +24,7 @@ api/                 Vercel functions (one file per route)
   _tasks.ts          the task expansion (rule keys, windows, waterings, stale tasks), runExpansion()
   _push.ts           the digest (loadDigestTasks, composeDigest, sendDigest)
   _context.ts        the plant, species and weather text blocks shared by diagnose, ask and check
-  _weather.ts        Open-Meteo: the point, fetch and parse, weather_days, the rain skip, the weather push (Phase 8)
+  _weather.ts        Open-Meteo: the point, fetch and parse, weather_days, the graded spray hours (settings row `weather:spray_hours`, Phase 20), the rain skip, the weather push (Phase 8)
   _images.ts         image validation shared by identify and diagnose
   _http.ts           the request and response types, keepAlive() and reply()
   _lang.ts           the strings table the server writes in (the `lang` settings row; English by default) and its locale (Phase 14)

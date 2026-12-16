@@ -2,6 +2,15 @@
 
 Deviations from `docs/SPEC.md` or `CLAUDE.md`, with the alternative taken. Newest first.
 
+## 2026-12-16 — Spraying conditions on Today every day (0.20.0)
+
+Mohamed chose it on 2026-12-16 as the first quick win of the upgrade plan of 2026-12-14 (the plan's "Spraying conditions on Today every day: good, moderate or poor now, and the next good window"), and asked for the features to be built in order with the app kept to one grower.
+
+- **The graded hours live in a settings row, not a new column.** The fetch already wrote the good windows of three days into `weather_days.spray`; grading every hour needs the hours that are not good too. A new column would need an SQL step on Supabase, and changing the shape of `spray` would make a phone still on 0.19.0 show fair and poor spans as windows until it reloads. The settings row `weather:spray_hours` (`{ fetched_at, days: { date: [{ hour, grade, why, value }] } }`) needs neither, comes into the backup with the other settings rows, and a failed write is logged without failing the fetch: the block then falls back to the windows.
+- **Good is the old spray-hour rule, unchanged.** The windows, the "For …" plants, the weather block for Claude and the tests on them are untouched; `sprayWindows` now takes the good hours of `sprayHours`. Fair (up to 32 °C, wind 20 km/h, gusts 30 km/h) and poor (beyond, or rain within six hours) are new limits, called "moderate" in the plan; "fair" is shorter on the line.
+- **Always shown.** The block no longer waits for a task or a diagnosis to call for a spray; those still add the plants' names.
+- **No morning push line.** A spraying line in the 06:00 weather push would send a notification every day; left out unless asked.
+
 ## 2026-11-19 — Phase 19: a full backup and finding plants (0.19.0)
 
 Mohamed chose it on 2026-11-12 from the open items of that day: items 6.3 (back everything up) and 6.5 (finding plants and species) of `docs/REVIEW-2026-10-30.md`, with the Plants screen of `docs/SPEC.md` ("filtered by site, zone or species … bulk-move a group to a zone"), whose zone and species filters and bulk move were never built. He asked for the design to be made from the designer's judgment, without a round of questions. The design, dated 2026-11-13 (`docs/superpowers/specs/2026-11-12-backup-and-finding-plants-design.md`, checked by three reviewers), and the plan (`docs/superpowers/plans/2026-11-13-backup-and-finding-plants.md`) were approved on 2026-11-13; `PHASE19.md` is the milestone. Nothing changed underneath: no SQL step, no new dependency, no new Claude call, no change under `api/`. Where the build departs from the design, the reason is below.

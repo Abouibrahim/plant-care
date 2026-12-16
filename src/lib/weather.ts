@@ -2,7 +2,18 @@
 // the waterings, and the point the forecast is read for. The functions under api/ import it like
 // dates.ts, so its own imports carry the .js extension Node's resolution needs.
 import { addDays } from "./dates.js";
-import { DEFAULT_WEATHER_SETTINGS, DIAGNOSIS_RULE_PREFIX, type CauseKind, type TaskType, type WeatherDay, type WeatherSettings } from "../types.js";
+import {
+  DEFAULT_WEATHER_SETTINGS,
+  DIAGNOSIS_RULE_PREFIX,
+  type CauseKind,
+  type SprayGrade,
+  type SprayHour,
+  type SprayHours,
+  type SprayReason,
+  type TaskType,
+  type WeatherDay,
+  type WeatherSettings,
+} from "../types.js";
 
 /** Menzel Bouzelfa, used when no farm plant carries a GPS position. */
 export const TOWN = { lat: 36.6833, lng: 10.5833 };
@@ -301,4 +312,116 @@ export type WindowState = "passed" | "now" | "ahead";
 export function markWindows(windows: Array<{ from: string; to: string }>, hour: number): Array<{ from: string; to: string; state: WindowState }> {
   const now = `${String(hour).padStart(2, "0")}:00`;
   return windows.map((w) => ({ ...w, state: w.to <= now ? "passed" : w.from <= now ? "now" : "ahead" }));
+}
+
+// ---- spraying conditions (0.20.0) ----------------------------------------------------
+
+/** The first and last hour of the spraying bar: a spray hour starts from 06:00 to 18:00. */
+export const SPRAY_BAR_FIRST = 6;
+export const SPRAY_BAR_LAST = 18;
+/** Days the spraying line looks ahead, today included (the fetch grades and windows three). */
+export const SPRAY_AHEAD_DAYS = 3;
+
+const GRADES: SprayGrade[] = ["good", "fair", "poor"];
+const REASONS: SprayReason[] = ["rain", "wind", "gust", "heat", "data"];
+
+/** The settings row as read, kept to well-formed hours; null when it is not a SprayHours at all. */
+export function sprayHoursFrom(raw: unknown): SprayHours | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { fetched_at?: unknown; days?: unknown };
+  if (typeof r.fetched_at !== "string" || !r.days || typeof r.days !== "object") return null;
+  const days: Record<string, SprayHour[]> = {};
+  for (const [day, list] of Object.entries(r.days as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(list)) continue;
+    days[day] = list.filter(
+      (h): h is SprayHour =>
+        !!h &&
+        typeof h === "object" &&
+        Number.isInteger((h as SprayHour).hour) &&
+        GRADES.includes((h as SprayHour).grade) &&
+        ((h as SprayHour).why === null || REASONS.includes((h as SprayHour).why as SprayReason)) &&
+        ((h as SprayHour).value === null || typeof (h as SprayHour).value === "number"),
+    );
+  }
+  return { fetched_at: r.fetched_at, days };
+}
+
+function label(hour: number): string {
+  return `${String(hour).padStart(2, "0")}:00`;
+}
+
+/** What the spraying line says now. */
+export type SprayNow =
+  /** The hour on the phone is good; good until `until`. */
+  | { grade: "good"; until: string }
+  | { grade: "fair" | "poor"; why: SprayReason | null; value: number | null }
+  /** No graded hour for now (an older fetch): the hour is outside the good windows. */
+  | { grade: "off" };
+
+export interface SprayStatus {
+  /** Null before 06:00 and from 19:00, or when today has no forecast row. */
+  now: SprayNow | null;
+  /** The next good window after now, today or on the next two days; null when now is good. */
+  next: { day: string; from: string; to: string } | null;
+}
+
+/**
+ * The spraying line: how the hour on the phone suits spraying, and the next good window. The graded
+ * hours give the grade and its reason; without them (a fetch before 0.20.0, a failed settings
+ * write) the windows on the rows still say good or not.
+ */
+export function sprayStatus(days: WeatherDay[], hours: SprayHours | null, todayIso: string, hour: number): SprayStatus {
+  const todayRow = days.find((d) => d.day === todayIso);
+  const graded = hours?.days[todayIso] ?? [];
+  let now: SprayNow | null = null;
+  if (todayRow && hour >= SPRAY_BAR_FIRST && hour <= SPRAY_BAR_LAST) {
+    const at = graded.find((h) => h.hour === hour);
+    if (at && at.grade === "good") {
+      let last = hour;
+      while (graded.some((h) => h.hour === last + 1 && h.grade === "good")) last++;
+      now = { grade: "good", until: label(last + 1) };
+    } else if (at && at.grade !== "good") {
+      now = { grade: at.grade, why: at.why, value: at.value };
+    } else {
+      const inside = markWindows(todayRow.spray, hour).find((w) => w.state === "now");
+      now = inside ? { grade: "good", until: inside.to } : { grade: "off" };
+    }
+  }
+  if (now?.grade === "good") return { now, next: null };
+  const nowLabel = label(hour);
+  const last = addDays(todayIso, SPRAY_AHEAD_DAYS - 1);
+  const ahead = days.filter((d) => d.day >= todayIso && d.day <= last).sort((a, b) => a.day.localeCompare(b.day));
+  for (const d of ahead) {
+    const w = d.spray.find((s) => d.day !== todayIso || s.from > nowLabel);
+    if (w) return { now, next: { day: d.day, from: w.from, to: w.to } };
+  }
+  return { now, next: null };
+}
+
+/** A run of hours of one grade and reason, for the details under a day's bar. */
+export interface SpraySpan {
+  from: string;
+  to: string;
+  grade: SprayGrade;
+  why: SprayReason | null;
+  /** The largest figure of the run (the most rain, the strongest wind, the hottest hour). */
+  value: number | null;
+}
+
+/** A day's graded hours joined into runs of the same grade and reason. */
+export function spraySpans(hours: SprayHour[]): SpraySpan[] {
+  const spans: SpraySpan[] = [];
+  const sorted = [...hours].sort((a, b) => a.hour - b.hour);
+  let prevHour = -2;
+  for (const h of sorted) {
+    const open = spans.at(-1);
+    if (open && h.hour === prevHour + 1 && open.grade === h.grade && open.why === h.why) {
+      open.to = label(h.hour + 1);
+      if (h.value !== null) open.value = open.value === null ? h.value : Math.max(open.value, h.value);
+    } else {
+      spans.push({ from: label(h.hour), to: label(h.hour + 1), grade: h.grade, why: h.why, value: h.value });
+    }
+    prevHour = h.hour;
+  }
+  return spans;
 }

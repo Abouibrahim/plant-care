@@ -237,16 +237,16 @@ Today
 Under the round card, the Weather card shows:
 
 - today's highest and lowest temperature, the rain with its chance, the wind and the gusts;
+- the spraying block, every day (below);
 - the next three days;
 - "Rain in the last two days: … mm", the model's figure that the rain skip weighs;
 - one banner per alert for today and the next two days, with what to do (chapter 11);
-- the spraying block, only when something calls for a spray (below);
 - the waterings the 06:00 rain skip closed today;
 - "Forecast of …" and the credit "Weather data: Open-Meteo".
 
 The card fetches a new forecast itself when today's is missing or more than six hours old, at most every half hour ("Updating the forecast…"). A failed fetch leaves the stored figures on screen. The card stays hidden until the weather table exists (chapter 15); before the first forecast is stored it shows only its heading while it fetches.
 
-**Spraying (savon noir, oils).** The block appears when a scout, protect, prune or feed task due by tomorrow asks for a spray in its title or instruction (late tasks and open windows included), or when a plant's latest diagnosis of the last 14 days does. It names up to three plants ("For FIG-01, OL-01, OL-03 +1") and lists the calm, cool, dry hours of today and tomorrow, for example "today: 06:00–10:00 (passed), 16:00–19:00". Today's windows read "(passed)" or "(now)" by the phone's clock, and "no calm, cool, dry window" means there is no window that day. Chapter 11 gives the rule behind the windows. A task's words are read by a rule that can misread an unusual sentence, which is why the block names the plants it counted.
+**Spraying (savon noir, oils).** The block shows every day, at the top of the card (since 0.20.0; before, only when something called for a spray). Its first line says how the hour on the phone suits spraying, with a coloured dot: "Good now, until 11:00" (green), "Fair now (warm, 30°)" (amber), "Poor now (wind 24 km/h)" (red). A fair or poor hour gives its main reason: rain due within six hours first, then the wind, the gusts, the heat, or "no forecast" when a figure is missing. The next line gives the next good window, "Next good: tomorrow 07:00–10:00", or "No good window in the next 3 days". Before 06:00 and from 19:00 only that next window shows. Below come today, tomorrow and the day after, each with a bar of thirteen hours from 06:00 to 18:00 (green good, amber fair, red poor, today's past hours faded) above its good windows, for example "06:00–10:00 (passed), 16:00–19:00"; today's windows read "(passed)" or "(now)" by the phone's clock, and "no calm, cool, dry window" means there is none that day. Tap a day to list why its hours are fair or poor ("11:00–13:00 fair: warm, 31°") with the rule. When a scout, protect, prune or feed task due by tomorrow asks for a spray in its title or instruction (late tasks and open windows included), or a plant's latest diagnosis of the last 14 days does, the block also names up to three plants ("For FIG-01, OL-01, OL-03 +1"). A task's words are read by a rule that can misread an unusual sentence, which is why the block names the plants it counted. The graded hours come with each forecast fetch; until the first fetch after the update, the block says only whether the hour is inside a good window ("Not a good hour now") and shows no bars. Chapter 11 gives the rule.
 
 ### Refresh, and how Today keeps itself up to date
 
@@ -815,7 +815,17 @@ Today shows the alerts for today and the next two days; the notification covers 
 
 ### Spray windows
 
-A spray hour starts between 06:00 and 18:00, at 28 °C or cooler, with the wind up to 15 km/h, the gusts up to 25 km/h, and less than 0.5 mm of rain in that hour and the six after. An hour with no rain figure counts as wet. Two or more such hours in a row make a window, so every window ends by 19:00, and a day with a single good hour has none. The windows are worked out at each fetch for today and the next two days, and Today shows today's and tomorrow's when something calls for a spray (chapter 4).
+A spray hour starts between 06:00 and 18:00, at 28 °C or cooler, with the wind up to 15 km/h, the gusts up to 25 km/h, and less than 0.5 mm of rain in that hour and the six after. An hour with no rain figure counts as wet. Two or more such hours in a row make a window, so every window ends by 19:00, and a day with a single good hour has none. The windows are worked out at each fetch for today and the next two days.
+
+Since 0.20.0 each of those hours is also graded, for the spraying block on Today (chapter 4):
+
+| Grade | When |
+|---|---|
+| Good | The spray hour above: 28 °C or cooler, wind up to 15 km/h, gusts up to 25 km/h, dry for the hour and the six after |
+| Fair | Dry, but warmer (up to 32 °C) or windier (wind up to 20 km/h, gusts up to 30 km/h): usable with care, as oils can scorch and the spray drifts |
+| Poor | Rain of 0.5 mm or more in the hour and the six after, wind over 20 km/h, gusts over 30 km/h, hotter than 32 °C, or a missing figure |
+
+The reason shown is the first that applies, in that order: rain, wind, gusts, heat. The graded hours are kept in the settings row `weather:spray_hours`, written at each fetch beside the weather rows (a failed write leaves the block on the windows alone), and on the phone for use without a connection. "Good now, until …" runs to the end of the good hours from now, which can be a single hour when no window holds it.
 
 ### The rain skip
 

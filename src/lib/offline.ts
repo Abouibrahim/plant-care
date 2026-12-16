@@ -20,7 +20,8 @@ import { isNetworkFailure, phoneOnline } from "./errors";
 import { supabase } from "./supabase";
 import { dueNow } from "./today";
 import { readCorrections, readWords } from "./derja";
-import type { AppWord, Correction, TaskWithPlant, WeatherDay } from "../types";
+import { sprayHoursFrom } from "./weather";
+import type { AppWord, Correction, SprayHours, TaskWithPlant, WeatherDay } from "../types";
 
 export const TODAY_KEY = "plantcare.today";
 export const WEATHER_KEY = "plantcare.weather";
@@ -94,6 +95,17 @@ export function recallToday(today: string): RecalledToday | null {
 
 export function keepWeather(rows: WeatherDay[]): void {
   write(WEATHER_KEY, rows);
+}
+
+export const SPRAY_HOURS_COPY_KEY = "plantcare.sprayHours";
+
+/** The graded spray hours as last read (0.20.0), for the spraying line without a connection. */
+export function keepSprayHours(hours: SprayHours): void {
+  write(SPRAY_HOURS_COPY_KEY, hours);
+}
+
+export function recallSprayHours(): SprayHours | null {
+  return sprayHoursFrom(read(SPRAY_HOURS_COPY_KEY));
 }
 
 export const DERJA_COPY_KEY = "plantcare.derja";

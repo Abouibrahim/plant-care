@@ -1849,6 +1849,98 @@ button.card.tappable {
   margin: 8px 0;
 }
 
+/* The spraying line (0.20.0): the state now, the next good window, a bar of graded hours per day. */
+.spray-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.spray-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+.spray-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.spray-now.good .spray-dot,
+.spray-cell.good {
+  background: var(--ok);
+}
+.spray-now.fair .spray-dot,
+.spray-cell.fair {
+  background: var(--sun);
+}
+.spray-now.poor .spray-dot,
+.spray-cell.poor {
+  background: var(--danger);
+}
+.spray-day {
+  margin-top: 4px;
+}
+.spray-day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.spray-when {
+  flex: 0 0 5.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spray-bar {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 2px;
+}
+.spray-cell {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.spray-cell.past {
+  opacity: 0.35;
+}
+.spray-axis {
+  display: flex;
+  gap: 8px;
+  font-size: 0.7rem;
+}
+.spray-axis .spray-bar span {
+  text-align: center;
+  white-space: nowrap;
+}
+.spray-reasons {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.spray-reasons li.poor {
+  color: var(--danger);
+}
+.spray-reasons li.fair {
+  color: var(--warn);
+}
+
 /* ---- the Plants list's controls (Phase 19) --------------------------------------- */
 /* Rows 8 px apart, so with a site and a zone chosen the first card starts within 340 px on a 360 × 740 phone. */
 

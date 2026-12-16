@@ -11,13 +11,29 @@ import {
   pointFrom,
   previewRainSkip,
   readWeatherSettings,
+  parseSprayHours,
   refreshWeather,
+  sprayHours,
   sprayWindows,
   storeWeather,
   type OpenMeteo,
 } from "../api/_weather.js";
-import { alertsFor, callsForSpray, isFresh, markWindows, rainBefore, rainDecision, sprayCallers, TOWN, upcomingAlerts, weatherSettings } from "../src/lib/weather";
-import type { CauseKind, TaskType, WeatherDay } from "../src/types";
+import {
+  alertsFor,
+  callsForSpray,
+  isFresh,
+  markWindows,
+  rainBefore,
+  rainDecision,
+  sprayCallers,
+  sprayHoursFrom,
+  sprayStatus,
+  spraySpans,
+  TOWN,
+  upcomingAlerts,
+  weatherSettings,
+} from "../src/lib/weather";
+import { SPRAY_HOURS_KEY, type CauseKind, type SprayHour, type TaskType, type WeatherDay } from "../src/types";
 import { makeClient, makeState, type Row } from "./mockdb";
 
 const TODAY = "2026-07-10";
@@ -474,5 +490,120 @@ describe("the spray line", () => {
     expect(markWindows(windows, 10).map((w) => w.state)).toEqual(["passed", "ahead", "ahead"]);
     expect(markWindows(windows, 5).map((w) => w.state)).toEqual(["ahead", "ahead", "ahead"]);
     expect(markWindows(windows, 20).map((w) => w.state)).toEqual(["passed", "passed", "passed"]);
+  });
+});
+
+describe("spraying conditions (0.20.0)", () => {
+  it("grades each hour from 06:00 to 18:00 good, fair or poor with the leading reason", () => {
+    const hours = sprayHours(hourlyFor(TODAY), TODAY);
+    expect(hours.map((h) => h.hour)).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(hours[0]).toEqual({ hour: 6, grade: "poor", why: "gust", value: 40 });
+    expect(hours[2]).toEqual({ hour: 8, grade: "good", why: null, value: null });
+    expect(hours[4]).toEqual({ hour: 10, grade: "poor", why: "heat", value: 33 });
+    // 13:00 has wind 30 and rain within six hours: rain comes first.
+    expect(hours[7]).toEqual({ hour: 13, grade: "poor", why: "rain", value: 2 });
+    expect(hours.filter((h) => h.grade === "good").map((h) => h.hour)).toEqual([8, 9]);
+  });
+
+  it("grades warm, breezy hours fair, and keeps the windows to the good hours", () => {
+    const h = hourlyFor(TODAY);
+    (h.temperature_2m as number[])[10] = 30;
+    (h.temperature_2m as number[])[11] = 30;
+    (h.wind_speed_10m as number[])[9] = 18;
+    const hours = sprayHours(h, TODAY);
+    expect(hours.find((x) => x.hour === 9)).toEqual({ hour: 9, grade: "fair", why: "wind", value: 18 });
+    expect(hours.find((x) => x.hour === 10)).toEqual({ hour: 10, grade: "fair", why: "heat", value: 30 });
+    expect(sprayWindows(h, TODAY)).toEqual([]);
+  });
+
+  it("grades an hour with no rain figure poor for lack of data", () => {
+    const h = hourlyFor(TODAY);
+    (h.precipitation as Array<number | null>)[9] = null;
+    expect(sprayHours(h, TODAY).find((x) => x.hour === 8)).toEqual({ hour: 8, grade: "poor", why: "data", value: null });
+  });
+
+  it("keeps the graded hours of the three days from today", () => {
+    const parsed = parseSprayHours({ hourly: hourlyFor(TODAY) }, TODAY, "2026-07-10T05:00:00Z");
+    expect(parsed.fetched_at).toBe("2026-07-10T05:00:00Z");
+    expect(Object.keys(parsed.days)).toEqual([TODAY]);
+    expect(parseSprayHours({}, TODAY, "x").days).toEqual({});
+  });
+
+  it("writes the graded hours to their settings row at each fetch", async () => {
+    const state = makeState();
+    const fakeFetch = (async () =>
+      new Response(JSON.stringify({ daily: { time: [TODAY], temperature_2m_max: [30] }, hourly: hourlyFor(TODAY) }), { status: 200 })) as unknown as typeof fetch;
+    await refreshWeather(makeClient(state), TODAY, "2026-07-10T05:00:00Z", fakeFetch);
+    const row = state.settings.find((r) => r.key === SPRAY_HOURS_KEY);
+    expect(sprayHoursFrom(row?.value)?.days[TODAY]).toHaveLength(13);
+  });
+
+  it("reads a stored row and drops what is not a graded hour", () => {
+    expect(sprayHoursFrom(null)).toBeNull();
+    expect(sprayHoursFrom({ days: {} })).toBeNull();
+    const read = sprayHoursFrom({
+      fetched_at: "t",
+      days: { [TODAY]: [{ hour: 8, grade: "good", why: null, value: null }, { hour: 9, grade: "bad", why: null, value: null }], nope: [] },
+    });
+    expect(read?.days).toEqual({ [TODAY]: [{ hour: 8, grade: "good", why: null, value: null }] });
+  });
+
+  const graded = (list: Array<[number, SprayHour["grade"], SprayHour["why"]?, number?]>): SprayHour[] =>
+    list.map(([hour, grade, why = null, value = null]) => ({ hour, grade, why, value }) as SprayHour);
+  const TOMORROW = "2026-07-11";
+  const days = [
+    day({ day: TODAY, spray: [{ from: "08:00", to: "11:00" }, { from: "16:00", to: "19:00" }] }),
+    day({ day: TOMORROW, spray: [{ from: "07:00", to: "10:00" }] }),
+  ];
+  const hours = {
+    fetched_at: "t",
+    days: {
+      [TODAY]: graded([
+        [7, "poor", "wind", 24],
+        [8, "good"],
+        [9, "good"],
+        [10, "good"],
+        [11, "fair", "heat", 30],
+        [12, "fair", "heat", 31],
+        [13, "poor", "heat", 34],
+        [16, "good"],
+        [17, "good"],
+        [18, "good"],
+      ]),
+    },
+  };
+
+  it("says good now until the end of the run of good hours", () => {
+    expect(sprayStatus(days, hours, TODAY, 9)).toEqual({ now: { grade: "good", until: "11:00" }, next: null });
+  });
+
+  it("says fair or poor with the reason, and the next good window", () => {
+    expect(sprayStatus(days, hours, TODAY, 12)).toEqual({ now: { grade: "fair", why: "heat", value: 31 }, next: { day: TODAY, from: "16:00", to: "19:00" } });
+    expect(sprayStatus(days, hours, TODAY, 7).next).toEqual({ day: TODAY, from: "08:00", to: "11:00" });
+  });
+
+  it("gives only the next window outside 06:00 to 19:00, tomorrow's in the evening", () => {
+    expect(sprayStatus(days, hours, TODAY, 20)).toEqual({ now: null, next: { day: TOMORROW, from: "07:00", to: "10:00" } });
+    expect(sprayStatus(days, hours, TODAY, 5)).toEqual({ now: null, next: { day: TODAY, from: "08:00", to: "11:00" } });
+  });
+
+  it("falls back to the windows without graded hours", () => {
+    expect(sprayStatus(days, null, TODAY, 9).now).toEqual({ grade: "good", until: "11:00" });
+    expect(sprayStatus(days, null, TODAY, 12)).toEqual({ now: { grade: "off" }, next: { day: TODAY, from: "16:00", to: "19:00" } });
+  });
+
+  it("finds no next window when none is ahead in the three days", () => {
+    const dry = [day({ day: TODAY, spray: [] }), day({ day: TOMORROW, spray: [] }), day({ day: "2026-07-12", spray: [] }), day({ day: "2026-07-13", spray: [{ from: "07:00", to: "09:00" }] })];
+    expect(sprayStatus(dry, null, TODAY, 10)).toEqual({ now: { grade: "off" }, next: null });
+  });
+
+  it("joins a day's hours into runs of one grade and reason, with the largest figure", () => {
+    expect(spraySpans(hours.days[TODAY])).toEqual([
+      { from: "07:00", to: "08:00", grade: "poor", why: "wind", value: 24 },
+      { from: "08:00", to: "11:00", grade: "good", why: null, value: null },
+      { from: "11:00", to: "13:00", grade: "fair", why: "heat", value: 31 },
+      { from: "13:00", to: "14:00", grade: "poor", why: "heat", value: 34 },
+      { from: "16:00", to: "19:00", grade: "good", why: null, value: null },
+    ]);
   });
 });
