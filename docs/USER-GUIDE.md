@@ -1,6 +1,6 @@
 # Plant Care user guide
 
-For version 0.19.0, as of 23 November 2026.
+For version 0.20.0, as of 16 December 2026.
 
 Plant Care is a phone app for one grower and two sites in Cap Bon: the walled backyard at home and the farm at borgdanet, Menzel Bouzelfa. You photograph a plant and Claude names it and writes a care profile for these sites. The app turns that profile into dated tasks, a morning notification and a daily round on the Today screen. Chapters 1 to 14 cover using the app, chapter 15 covers setup and administration for the owner, and chapter 16 lists what the app does not do.
 
@@ -35,7 +35,7 @@ In this guide, **bold** words are things you tap, named as the English screens n
 - **Health.** Diagnose sends a photo of a problem with your note. Claude answers with likely causes, checks to do on site, an organic treatment, prevention, an urgency and a date for a follow-up photo, which becomes a reminder. Treatments are logged from the diagnosis. Each key term carries the word said in Tunisian (derja), in Arabic letters, for you to say to a worker or a supplier; you correct a word once and the app keeps yours. The same words show on a plant's Needs, Calendar, Health and Guild tabs and on the species page.
 - **Questions.** Ask Claude holds a conversation about one plant, drawing on its profile, tasks, diagnoses, zone neighbours and the weather. Each answer is kept in the plant's journal.
 - **Check before planting.** Before you buy a plant, Claude weighs it against the saline well, the lime soil, the climate, the animals, the space and the pests. It gives a verdict, where and when to plant, what to look for at the nursery and better choices.
-- **Weather.** The local forecast (Open-Meteo) shows on Today, with alerts for heat, sirocco, frost, gales and heavy rain. The morning run skips waterings after rain, and Today shows the hours that suit spraying when a task or a diagnosis calls for a spray.
+- **Weather.** The local forecast (Open-Meteo) shows on Today, with alerts for heat, sirocco, frost, gales and heavy rain. The morning run skips waterings after rain, and Today shows every day whether now is a good, fair or poor hour to spray, and the next good window.
 - **Journal and care log.** Each plant keeps a dated journal of photos, tasks done or skipped, diagnoses, treatments and questions. Care done without a reminder can be logged, and a one-off reminder set.
 - **Finding plants.** The Plants list filters by site, zone and species, sorts by tag, zone or what is due, and moves several plants to a zone in one go, with Undo. The species library has a search too.
 - **Map and tree tags.** The plants show on a map with pins coloured by what is due. Each plant can be placed from the phone's GPS or by hand, and a sheet of QR tags can be printed so that the phone's camera opens a tree's page.
