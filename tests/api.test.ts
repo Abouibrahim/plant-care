@@ -258,3 +258,44 @@ describe("a lost derja word list (Phase 17)", () => {
     expect(await settled).toBeInstanceOf(LostReplyError);
   });
 });
+
+describe("a lost diagnosis with no plant (0.21.0)", () => {
+  const ASKED = "2026-12-16T09:00:00.000Z";
+  const result = {
+    plant: { scientific_name: "Citrus limon", common_name: "Lemon", confidence: 0.7 },
+    summary: "Leaf miner on the young flush.",
+    likely_causes: [{ cause: "Citrus leaf miner", kind: "pest", likelihood: 0.8, evidence: "Tunnels." }],
+    checks_to_do: [],
+    organic_treatment: "Prune.",
+    prevention: "No late nitrogen.",
+    urgency: "watch",
+    rephotograph_in_days: 0,
+    terms: [],
+    note: "",
+    model: "claude-fable-5-1",
+    input_tokens: 4000,
+    output_tokens: 800,
+  };
+  const request = { images: [{ media_type: "image/jpeg" as const, data: "eA==" }], site: null, asked_at: ASKED };
+
+  it("is found in its settings row by the time the app asked", async () => {
+    const { fetchMock } = mockFetch([lost()]);
+    const settled = api.diagnoseLoose(request).then(
+      (r) => r,
+      (e: unknown) => e,
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    sharedState.settings.push({ key: "diagnose:loose", value: { asked_at: ASKED, result } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await settled).toMatchObject({ plant: result.plant, summary: result.summary, input_tokens: 4000 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("does not take the answer to an earlier request", async () => {
+    mockFetch([lost()]);
+    sharedState.settings.push({ key: "diagnose:loose", value: { asked_at: "2026-12-15T09:00:00.000Z", result } });
+    const settled = api.diagnoseLoose(request).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(await settled).toBeInstanceOf(LostReplyError);
+  });
+});

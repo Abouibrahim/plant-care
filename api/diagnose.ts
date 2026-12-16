@@ -5,6 +5,12 @@
 // route writes that row with the diagnosis once Claude has answered, so a reply lost on the way is
 // found again by its id; the app's own save then upserts the same row. Without `photo` (an older
 // build) the route only reads, as before.
+//
+// POST /api/diagnose  { images, note?, site, asked_at }  (no plant_id)  ->  LooseDiagnosis + usage
+// A problem photo on a plant with no record (0.21.0): Claude names the plant, then diagnoses it with
+// the date, where it stands and the weather. Nothing is saved to a plant; the answer goes to the
+// settings row `diagnose:loose` before the reply, with the time the app asked, so a reply lost on the
+// way is found again there instead of paid twice.
 import { keepAlive, reply, type VercelRequest, type VercelResponse } from "./_http.js";
 import { callJson, imagesThenText, readPrompt, readSchema } from "./_claude.js";
 import { isInstant, storeRow, UUID } from "./_rows.js";
@@ -27,11 +33,25 @@ import { recordUsage } from "./_usage.js";
 import { loadWeather } from "./_weather.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, isoDateIn, SITE_TIME_ZONE } from "../src/lib/dates.js";
-import { correctionsBlock, extendWords, loadCorrectionsOrNull } from "./_derja.js";
+import { correctionsBlock, extendWords, loadCorrectionsOrNull, upsertSetting } from "./_derja.js";
 import { cleanTerms, withoutCorrected } from "../src/lib/derja.js";
+import { cleanGuess } from "../src/lib/plantGuess.js";
 
 export { correctionsBlock };
-import type { Correction, DiagnoseRequest, Diagnosis, ImagePayload, PlantWithSpecies, ProblemAiResult, WeatherDay } from "../src/types.js";
+import {
+  LOOSE_DIAGNOSIS_KEY,
+  type Correction,
+  type DiagnoseRequest,
+  type Diagnosis,
+  type ImagePayload,
+  type LooseDiagnoseRequest,
+  type LooseDiagnosis,
+  type LooseDiagnosisRow,
+  type PlantWithSpecies,
+  type ProblemAiResult,
+  type Site,
+  type WeatherDay,
+} from "../src/types.js";
 
 const MAX_TASKS = 30;
 const MAX_NOTE_CHARS = 500;
@@ -104,9 +124,102 @@ export function describeContext({ plant, tasks, weather, note, today, correction
 }
 
 /** The end of the user message: the note, the grower's own words when there are some, the instruction. */
-export function closingLines(note: string, corrections: Correction[]): string[] {
+export function closingLines(note: string, corrections: Correction[], instruction = "Diagnose what the photo shows on this plant."): string[] {
   const block = correctionsBlock(corrections);
-  return [note ? `Grower's note: "${note}"` : "The grower left no note.", ...(block ? [block] : []), "Diagnose what the photo shows on this plant."];
+  return [note ? `Grower's note: "${note}"` : "The grower left no note.", ...(block ? [block] : []), instruction];
+}
+
+// ---- a plant with no record (0.21.0) ---------------------------------------------------
+
+export interface LooseInput {
+  images: ImagePayload[];
+  note: string;
+  /** Where the plant stands; null away from both sites. */
+  site: Site | null;
+  asked_at: string;
+}
+
+/** A body that names no plant asks for a diagnosis of a plant with no record; every older build sends plant_id. */
+export function isLooseBody(body: unknown): boolean {
+  return !!body && typeof body === "object" && (body as { plant_id?: unknown }).plant_id === undefined;
+}
+
+/** The validated body of a diagnosis with no plant, or the message of a 400. */
+export function parseLooseRequest(body: unknown): LooseInput | string {
+  const b = (body && typeof body === "object" ? body : {}) as Partial<Record<keyof LooseDiagnoseRequest, unknown>>;
+  const images = parseImages(b.images);
+  if (typeof images === "string") return images;
+  if (b.note !== undefined && typeof b.note !== "string") return "note must be a string";
+  const note = (b.note ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_CHARS);
+  if (b.site !== undefined && b.site !== null && b.site !== "farm" && b.site !== "backyard") return "site must be farm, backyard or null";
+  if (!isInstant(b.asked_at)) return "asked_at must be an ISO time";
+  return { images, note, site: (b.site ?? null) as Site | null, asked_at: b.asked_at };
+}
+
+/** The instructions of a diagnosis with no plant: its own task and naming rules, then the Rules of diagnose.md. */
+export function looseRules(): string {
+  const plantRules = readPrompt("diagnose.md");
+  const at = plantRules.indexOf("Rules\n");
+  if (at < 0) throw new Error("prompts/diagnose.md has no Rules section");
+  return `${readPrompt("diagnose-anywhere.md").trimEnd()}\n\n${plantRules.slice(at)}`;
+}
+
+/** Where the plant with no record stands, as Claude reads it. */
+export function whereLine(site: Site | null): string {
+  if (site === "farm") return "Where: at the FARM (borgdanet, Menzel Bouzelfa), but not a plant the grower has recorded.";
+  if (site === "backyard") return "Where: in the BACKYARD (the walled courtyard garden at home), but not a plant the grower has recorded.";
+  return "Where: away from both sites (a neighbour's garden or another place in Cap Bon); the sites' soil, well water and pests may not apply.";
+}
+
+export interface LooseContext {
+  site: Site | null;
+  weather: WeatherDay[] | null;
+  note: string;
+  today: string;
+  corrections: Correction[];
+}
+
+/** The text after the images of a diagnosis with no plant: today, where, the weather, the note and the instruction. */
+export function describeLooseContext({ site, weather, note, today, corrections }: LooseContext): string {
+  return [todayLine(today), whereLine(site), weatherBlock(weather, today), ...closingLines(note, corrections, "Name the plant, then diagnose what the photo shows.")].join("\n\n");
+}
+
+/** The answer kept in the settings row LOOSE_DIAGNOSIS_KEY: the time the app asked, the diagnosis with its usage and the note. */
+export function looseRow(input: LooseInput, result: LooseDiagnosis & ProblemAiResult): LooseDiagnosisRow {
+  return { asked_at: input.asked_at, result };
+}
+
+async function answerLoose(res: VercelResponse, body: unknown): Promise<void> {
+  const input = parseLooseRequest(body);
+  if (typeof input === "string") {
+    sendError(res, 400, input);
+    return;
+  }
+  const db = serviceClient();
+  const today = isoDateIn(SITE_TIME_ZONE);
+  const weather = await loadWeather(db, addDays(today, -WEATHER_PAST_DAYS), addDays(today, WEATHER_COMING_DAYS));
+  const corrections = await loadCorrectionsOrNull(db);
+  const text = describeLooseContext({ site: input.site, weather, note: input.note, today, corrections: corrections ?? [] });
+  keepAlive(res);
+  const result = await callJson<LooseDiagnosis>({
+    rules: looseRules(),
+    schema: readSchema("diagnose-anywhere.schema.json"),
+    content: imagesThenText(input.images, text),
+    // The plant's name adds a few dozen tokens to the diagnosis; callJson retries once at 4,096 when cut.
+    maxTokens: 2048,
+    effort: "medium",
+    onUsage: (usage, outcome) => recordUsage(db, "diagnose", usage, outcome),
+  });
+  if (!result.ok) {
+    reply(res, 200, { refusal: result.refusal, ...result.usage });
+    return;
+  }
+  const data: LooseDiagnosis = { ...result.data, plant: cleanGuess(result.data.plant), terms: withoutCorrected(cleanTerms(result.data.terms), corrections) };
+  // Kept before the reply, so a reply lost on the way is found again; a failed write is logged and never fails the paid call.
+  await upsertSetting(db, LOOSE_DIAGNOSIS_KEY, looseRow(input, { ...data, ...result.usage, note: input.note }));
+  await extendWords(db, data.terms ?? [], corrections);
+  await result.recorded;
+  reply(res, 200, { ...data, ...result.usage });
 }
 
 /**
@@ -127,6 +240,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
     if (req.method !== "POST") {
       sendError(res, 405, "Method not allowed");
+      return;
+    }
+    if (isLooseBody(req.body)) {
+      await answerLoose(res, req.body);
       return;
     }
     const input = parseDiagnoseRequest(req.body);

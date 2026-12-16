@@ -159,6 +159,46 @@ export interface DiagnoseRequest {
 
 export type DiagnoseResponse = (Diagnosis & Usage) | ({ refusal: string } & Usage);
 
+// ---- diagnose with no plant chosen (0.21.0) ---------------------------------------
+
+/** Claude's name for a plant that has no record: "unknown" with an empty common name when the photo does not show enough. */
+export interface PlantGuess {
+  scientific_name: string;
+  /** The usual English name. */
+  common_name: string;
+  /** 0..1 */
+  confidence: number;
+}
+
+/** Exactly what prompts/diagnose-anywhere.schema.json returns: the plant named first, then the diagnosis. */
+export interface LooseDiagnosis extends Diagnosis {
+  plant: PlantGuess;
+}
+
+/**
+ * POST /api/diagnose with no plant_id: a problem photo on a plant with no record (a neighbour's tree, a
+ * new bed). Claude names the plant and diagnoses it; nothing is saved to a plant. `site` says where it
+ * stands (null: away from both sites). `asked_at` is the time the app sent it, by which a lost reply is
+ * found in the settings row LOOSE_DIAGNOSIS_KEY.
+ */
+export interface LooseDiagnoseRequest {
+  images: ImagePayload[]; // 1 or 2
+  note?: string;
+  site: Site | null;
+  asked_at: string;
+}
+
+export type LooseDiagnoseResponse = (LooseDiagnosis & Usage) | ({ refusal: string } & Usage);
+
+/** The settings row that holds the last diagnosis made with no plant, written before the reply so a lost reply is found again. */
+export const LOOSE_DIAGNOSIS_KEY = "diagnose:loose";
+
+/** The value of the settings row LOOSE_DIAGNOSIS_KEY: the request's time and what was answered, with the note. */
+export interface LooseDiagnosisRow {
+  asked_at: string;
+  result: LooseDiagnosis & Usage & { note: string };
+}
+
 /** photos.ai_result of a problem photo: the diagnosis, its usage and the grower's note. */
 export type ProblemAiResult = Diagnosis & Usage & { note: string };
 
