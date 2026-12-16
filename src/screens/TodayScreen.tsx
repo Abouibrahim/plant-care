@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, Camera, Check, RefreshCw } from "lucide-react";
+import { Calculator, CalendarDays, Camera, Check, RefreshCw } from "lucide-react";
 import { narrowSources } from "../lib/derja";
 import { namesOf, taskDerjaOn, taskSources, taskTexts } from "../lib/taskDerja";
 import { useDerja } from "../lib/useDerja";
@@ -1060,15 +1060,20 @@ export function TodayScreen() {
       <header className={`today-hero ${phase}`}>
         <div className="row between">
           <span className="eyebrow">{longDate(today)}</span>
-          <button
-            type="button"
-            className="icon-btn glass"
-            onClick={() => void refresh()}
-            disabled={refreshing}
-            aria-label={refreshing ? t.today.refreshing : t.today.refresh}
-          >
-            <RefreshCw size={20} className={refreshing ? "spin" : ""} aria-hidden />
-          </button>
+          <div className="row hero-actions">
+            <Link to="/calc" className="btn icon-btn glass" aria-label={t.calc.open}>
+              <Calculator size={20} aria-hidden />
+            </Link>
+            <button
+              type="button"
+              className="icon-btn glass"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              aria-label={refreshing ? t.today.refreshing : t.today.refresh}
+            >
+              <RefreshCw size={20} className={refreshing ? "spin" : ""} aria-hidden />
+            </button>
+          </div>
         </div>
         <h1>{t.today.greeting[greetingFor(hour)]}</h1>
         {loaded && (

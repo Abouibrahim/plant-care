@@ -6,6 +6,7 @@ import {
   Coins,
   DatabaseBackup,
   Download,
+  Droplets,
   Info,
   Languages,
   LogOut,
@@ -34,10 +35,12 @@ import {
   loadDailyStart,
   loadLang,
   loadUsage,
+  loadWaterSettings,
   loadWeatherSettings,
   loadZones,
   siteZones,
   saveLang,
+  saveWaterSettings,
   saveWeatherSettings,
   saveZones,
   setSetting,
@@ -52,16 +55,24 @@ import { storeTaskDerja, taskDerjaOn } from "../lib/taskDerja";
 import { disablePush, enablePush, getPushState, PushError, type PushState } from "../lib/push";
 import { runState } from "../lib/record";
 import { estimateCost, formatDollars, monthOf, previousMonth, PRICES_PER_MILLION } from "../lib/usage";
+import { keepWater } from "../lib/calcKept";
+import { WRITE_TIMEOUT_MS } from "../lib/offline";
+import { rainShare, readWaterFields, waterProblem, type WaterFields, type WaterProblem } from "../lib/waterBlend";
 import { TOWN } from "../lib/weather";
+import { blendText } from "./calc/blend";
 import {
+  DEFAULT_WATER_SETTINGS,
   RAIN_SKIP_CHOICES,
+  SALT_LEVELS,
   SITES,
   USAGE_ROUTES,
   type DailyRecord,
   type DailyStart,
+  type SaltLevel,
   type Site,
   type UsageLedger,
   type WeatherDay,
+  type WaterSettings,
   type WeatherSettings,
   type ZoneLists,
 } from "../types";
@@ -438,6 +449,144 @@ function WeatherSettingsCard() {
           {W.credit}
         </a>
       </p>
+    </div>
+  );
+}
+
+/** The calculators' fields of a water setting: each number as the phone writes it, an empty field for no limit. */
+function waterFieldsOf(s: WaterSettings): WaterFields {
+  const f = (n: number | null) => (n === null ? "" : t.calc.field(n));
+  return {
+    well: f(s.well_ec),
+    rain: f(s.rain_ec),
+    sensitive: f(s.limit.sensitive),
+    moderate: f(s.limit.moderate),
+    tolerant: f(s.limit.tolerant),
+    extra: f(s.extra_pct),
+  };
+}
+
+/** Water (Phase 22): the salinity of the well and of the rain, the most salt each group of plants takes, and the extra on water with well water in it; the Water calculator splits litres with them. */
+function WaterSettingsCard() {
+  const W = t.calc.settings;
+  const [fields, setFields] = useState<WaterFields | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<WaterProblem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadWaterSettings(AbortSignal.timeout(WRITE_TIMEOUT_MS))
+      .then((s) => {
+        if (!active) return;
+        setFields(waterFieldsOf(s));
+        keepWater(s);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        if (err instanceof SettingsUnavailable) setMissing(true);
+        else setReadError(`${t.calc.settings.readFailed}: ${describeError(err)}`);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function change(patch: Partial<WaterFields>) {
+    setFields((f) => (f ? { ...f, ...patch } : f));
+    setSaved(false);
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!fields || saving) return;
+    const next = readWaterFields(fields);
+    const wrong = waterProblem(next);
+    setProblem(wrong);
+    if (wrong) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const clean = await saveWaterSettings(next, AbortSignal.timeout(WRITE_TIMEOUT_MS));
+      keepWater(clean);
+      setFields(waterFieldsOf(clean));
+      setSaved(true);
+    } catch (err) {
+      setError(`${W.saveFailed}: ${describeError(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Each limit's blend under its field, from the well and rain as typed when they can be read.
+  const typed = fields ? readWaterFields(fields) : null;
+  const salinity = typed && waterProblem({ ...typed, limit: DEFAULT_WATER_SETTINGS.limit, extra_pct: 0 }) === null ? typed : null;
+  const field = (key: keyof WaterFields, label: string, placeholder?: string, hint?: string) => (
+    <label className="field" key={key}>
+      <span>{label}</span>
+      <input
+        value={fields?.[key] ?? ""}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder={placeholder}
+        aria-invalid={problem !== null && (problem === key || (problem === "limit" && SALT_LEVELS.includes(key as SaltLevel))) ? true : undefined}
+        disabled={saving}
+        onChange={(e) => change({ [key]: e.target.value })}
+      />
+      {hint && <small className="muted field-hint">{hint}</small>}
+    </label>
+  );
+
+  return (
+    <div className="card">
+      <CardHead icon={Droplets} tone="water" title={W.title} />
+      {missing && <Banner kind="warn">{t.settings.zones.missingTable}</Banner>}
+      {readError && <Banner kind="error">{readError}</Banner>}
+      {fields && (
+        <form onSubmit={(e) => void save(e)} noValidate>
+          <p className="small muted">{W.intro}</p>
+          <div className="field-row">
+            {field("well", W.well)}
+            {field("rain", W.rain)}
+          </div>
+          {SALT_LEVELS.map((level) => {
+            const limit = typed?.limit[level];
+            const hint = salinity && limit !== undefined && (limit === null || Number.isFinite(limit)) ? blendText(rainShare(limit, salinity)) : undefined;
+            return field(level, W.limits[level], W.noLimit, hint);
+          })}
+          {field("extra", W.extra)}
+          {problem && <Banner kind="error">{W.problems[problem]}</Banner>}
+          {error && <Banner kind="error">{error}</Banner>}
+          {saved && (
+            <p className="small" role="status" style={{ margin: "0 0 8px" }}>
+              {W.saved}
+            </p>
+          )}
+          <div className="row wrap">
+            <button type="submit" className="btn primary" disabled={saving}>
+              {saving ? t.common.saving : t.common.save}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={saving}
+              onClick={() => {
+                setFields(waterFieldsOf(DEFAULT_WATER_SETTINGS));
+                setProblem(null);
+                setSaved(false);
+              }}
+            >
+              {W.defaults}
+            </button>
+          </div>
+          <p className="small muted" style={{ margin: "10px 0 0" }}>
+            {W.sources}
+          </p>
+        </form>
+      )}
     </div>
   );
 }
@@ -942,6 +1091,7 @@ export function SettingsScreen() {
 
       <RemindersCard />
       <WeatherSettingsCard />
+      <WaterSettingsCard />
       <LanguageCard />
       <TaskDerjaCard />
       <BackupCard />

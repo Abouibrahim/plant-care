@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { SprayCan } from "lucide-react";
 import { Banner } from "../../components/Banner";
 import { ConfidenceBar } from "../../components/ConfidenceBar";
 import { Spinner } from "../../components/Spinner";
@@ -11,6 +12,7 @@ import { diagnosisRuleKey, insertRephotoTask, insertTreatedTask, treatedRuleKey 
 import { isPestScout, rephotoDays, rephotoTask, shortCause, sortedCauses, topCause, URGENCY_PILL } from "../../lib/diagnosis";
 import type { Diagnosis, Task, Usage } from "../../types";
 import { DerjaText, DerjaWords } from "../../components/derja";
+import { SprayMix } from "../calc/SprayMix";
 
 const MAX_APPLIED = 200;
 
@@ -36,6 +38,8 @@ interface Props {
 /** A diagnosis as the grower reads it, with "Mark treated" and the state of the re-photograph reminder. */
 export function DiagnosisCard({ plant, diagnosis, usage, photoId, tasks, onChanged, unsavedNote }: Props) {
   const [mode, setMode] = useState<"idle" | "treat">("idle");
+  // The spray mix opens inside the card (0.22.0): the card often sits in a sheet whose Back and unsaved-work guards a navigation would pass by.
+  const [mixing, setMixing] = useState(false);
   const [applied, setApplied] = useState("");
   const [busy, setBusy] = useState<"treat" | "remind" | null>(null);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
@@ -162,6 +166,14 @@ export function DiagnosisCard({ plant, diagnosis, usage, photoId, tasks, onChang
         <p style={{ margin: 0 }}>
           <DerjaText text={diagnosis.organic_treatment} sources={sources} />
         </p>
+        {diagnosis.spray === true && (
+          <>
+            <button type="button" className="btn small mix-toggle" aria-expanded={mixing} onClick={() => setMixing((m) => !m)}>
+              <SprayCan size={16} aria-hidden /> {mixing ? t.calc.hideMix : t.calc.mixThis}
+            </button>
+            {mixing && <SprayMix compact />}
+          </>
+        )}
       </section>
 
       {hasTerms && (

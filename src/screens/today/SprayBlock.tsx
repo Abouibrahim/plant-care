@@ -2,8 +2,9 @@
 // phone suits spraying (good, fair or poor, with the reason) and the next good window, with a bar of
 // graded hours for today and the next two days; a tap on a day lists why its hours are fair or poor.
 // The plants that call for a spray are still named. Without the graded hours (a fetch before 0.20.0)
-// it falls back to the good windows on the rows.
+// it falls back to the good windows on the rows. "Mix a spray" opens the spray mix (0.22.0).
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { SprayCan } from "lucide-react";
 import { t } from "../../i18n";
 import { addDays } from "../../lib/dates";
@@ -73,7 +74,10 @@ export function SprayBlock({ days, hours, today, hour, when, names }: Props) {
     <div className="spray-block small">
       <div className="row" style={{ gap: 6, alignItems: "center" }}>
         <SprayCan size={16} aria-hidden />
-        <strong>{t.weather.sprayTitle}</strong>
+        <strong className="grow">{t.weather.sprayTitle}</strong>
+        <Link to="/calc?tab=spray" className="spray-mix-link">
+          {t.calc.mixSpray}
+        </Link>
       </div>
       {nowText && (
         <div className={`spray-now ${status.now?.grade ?? ""}`}>

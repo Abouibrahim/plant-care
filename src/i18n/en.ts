@@ -2,6 +2,20 @@
 // Keep keys grouped by screen; functions take the values they interpolate. No `as const`: the
 // `Strings` type below must accept the French text, so every literal widens to `string`.
 
+/** A number as the calculators show it (Phase 22): 1,200 and 1.5. */
+const calcNum = (n: number) => n.toLocaleString("en", { maximumFractionDigits: 2 });
+type CalcUnit = "ml" | "l" | "g" | "kg";
+type CalcBasis = "per_l" | "per_100l" | "per_ha" | "percent";
+const UNIT_TEXT: Record<CalcUnit, string> = { ml: "mL", l: "L", g: "g", kg: "kg" };
+/** A label's rate as the spray mix prints it back. */
+interface CalcRate {
+  rate: number;
+  rate_max: number | null;
+  unit: CalcUnit;
+  basis: CalcBasis;
+  water_per_ha: number | null;
+}
+
 export const en = {
   app: {
     name: "Plant Care",
@@ -474,6 +488,133 @@ export const en = {
     },
   },
 
+  /** The calculators (0.22.0): a product's label rate turned into the amount for a sprayer, and litres split into rain and well water for the salt. */
+  calc: {
+    title: "Calculators",
+    open: "Calculators",
+    tabsLabel: "Calculator",
+    tabSpray: "Spray mix",
+    tabWater: "Water",
+    /** A number as the calculators show it. */
+    num: (n: number) => calcNum(n),
+    /** A number put back in a field: no thousands separator. */
+    field: (n: number) => n.toLocaleString("en", { maximumFractionDigits: 2, useGrouping: false }),
+    litres: (n: number) => `${calcNum(n)} L`,
+
+    // The spray mix
+    mixSpray: "Mix a spray",
+    mixThis: "Mix this spray",
+    hideMix: "Hide the mix",
+    product: "Product",
+    chooseProduct: "Choose one of your products.",
+    tank: "Water in the tank",
+    tankLitres: "Litres in the tank",
+    saveSize: "Save this size",
+    removeSize: (litres: number) => `Remove ${calcNum(litres)} L`,
+    noTank: "Type the litres in the tank, or choose one of your sizes.",
+    amount: (value: number, unit: CalcUnit) => `${calcNum(value)} ${UNIT_TEXT[unit]}`,
+    range: (min: number, max: number, unit: CalcUnit) => `${min === max ? calcNum(min) : `${calcNum(min)}–${calcNum(max)}`} ${UNIT_TEXT[unit]}`,
+    inWater: (litres: number) => `in ${calcNum(litres)} L of rainwater`,
+    label: (p: CalcRate) => {
+      const rate = p.rate_max === null ? calcNum(p.rate) : `${calcNum(p.rate)}–${calcNum(p.rate_max)}`;
+      if (p.basis === "percent") return `Label: ${rate} %`;
+      if (p.basis === "per_ha") return `Label: ${rate} ${UNIT_TEXT[p.unit]} per hectare, in ${calcNum(p.water_per_ha ?? 0)} L of water`;
+      return `Label: ${rate} ${UNIT_TEXT[p.unit]} ${p.basis === "per_l" ? "per litre" : "per 100 L"}`;
+    },
+    rainNote: "Rainwater, not the well: its chloride scorches wet leaves.",
+    products: "Your products",
+    addProduct: "Add a product",
+    editProduct: (name: string) => `Edit ${name}`,
+    emptyShelf: "Copy your first product from its label: the app never suggests a dose.",
+    shelfFull: (max: number) => `${max} products at most: delete one to add another.`,
+    sprayers: "Your sprayers",
+    noSprayers: "No size saved yet: type the litres your sprayer holds, then Save this size.",
+    offline: "No connection: your products as this phone last saw them. Adding or changing one needs a connection.",
+    readFailed: "Your products could not be read",
+    saveFailed: "Your products could not be saved",
+
+    /** The product form: every figure is the grower's, copied from the label. */
+    form: {
+      titleNew: "New product",
+      titleEdit: "Edit the product",
+      name: "Name, as on the label",
+      rate: "Rate on the label",
+      rateTo: "To, for a range",
+      unit: "Unit",
+      units: { ml: "mL", l: "L", g: "g", kg: "kg" },
+      basis: "For",
+      bases: { per_l: "per litre", per_100l: "per 100 L", per_ha: "per hectare", percent: "%" },
+      percentHint: "1 % is 10 mL or 10 g in a litre of water.",
+      water: "Litres of water per hectare, from the label",
+      note: "The label's warnings",
+      notePlaceholder: "e.g. not above 30 °C, not on open flowers, 3 days before picking",
+      deleteConfirm: (name: string) => `Delete ${name} from your products?`,
+      problems: {
+        name: "Give the product its name.",
+        rate: "Type the rate printed on the label.",
+        range: "The top of the range must be at least the rate.",
+        water: "Type the litres of water per hectare the label gives.",
+        percent: "A percentage cannot be above 100.",
+      },
+    },
+
+    // The water tab
+    blendTitle: "Rain and well water",
+    blendLitres: "Litres to give",
+    blendFor: "Salt tolerance of the plants",
+    blendResult: (rain: number, well: number) => `${calcNum(rain)} L rain + ${calcNum(well)} L well`,
+    ratio: (rain: number, well: number) => `${rain} rain : ${well} well`,
+    rainPct: (pct: number) => `${pct} % rain`,
+    rainOnly: "rain only",
+    wellOnly: "well water alone",
+    about: (ec: number) => `about ${calcNum(ec)} dS/m`,
+    blendEmpty: "Type the litres to give.",
+    weekTitle: "This week's watering",
+    weekSub: (until: string) => `The waterings due up to ${until}, overdue ones included, with the litres Today shows.`,
+    weekTotal: (total: number, rain: number, well: number) => `${calcNum(total)} L: ${calcNum(rain)} L rain + ${calcNum(well)} L well`,
+    weekExtra: (pct: number) => `Includes ${calcNum(pct)} % extra on water with well water in it, to wash the salt below the roots.`,
+    showPlants: "Show each plant",
+    hidePlants: "Hide the plants",
+    plantLine: (tag: string, quantity: number, waterings: number, litres: number, blend: string) =>
+      `${tag}${quantity > 1 ? ` ×${quantity}` : ""} · ${waterings === 1 ? "1 watering" : `${waterings} waterings`} · ${calcNum(litres)} L · ${blend}`,
+    unknownSalt: "salt tolerance unknown: counted as sensitive",
+    unmeasured: (n: number) => (n === 1 ? "1 watering with no litres in its title" : `${n} waterings with no litres in their title`),
+    noWaterings: "No waterings due this week.",
+    weather: (past: number, et0: number | null, forecast: number) =>
+      `Last 7 days: ${calcNum(past)} mm of rain${et0 === null ? "" : `, evaporation ${calcNum(et0)} mm a day`}. Next 7 days: ${calcNum(forecast)} mm forecast.`,
+    weekFailed: "This week's waterings could not be read",
+    weekOffline: "This week's waterings need a connection.",
+    settingsLine: (well: number, rain: number) => `Well ${calcNum(well)} dS/m, rain ${calcNum(rain)} dS/m`,
+    settingsLink: "Settings → Water",
+
+    /** The Water card in Settings. */
+    settings: {
+      title: "Water",
+      intro: "The salt in your two waters, the most each group of plants takes, and the extra that washes salt below the roots. The Water calculator splits litres into rain and well water with these.",
+      well: "Well water salinity (dS/m)",
+      rain: "Rainwater salinity (dS/m)",
+      limits: {
+        sensitive: "Most salt for sensitive plants (dS/m)",
+        moderate: "Most salt for moderate plants (dS/m)",
+        tolerant: "Most salt for tolerant plants (dS/m)",
+      },
+      noLimit: "No limit",
+      extra: "Extra on water with well water in it (%)",
+      defaults: "Back to the starting values",
+      saved: "Saved.",
+      readFailed: "The water numbers could not be read",
+      saveFailed: "The water numbers could not be saved",
+      sources:
+        "Starting values: your July 2021 well analysis (3.08 dS/m), the citrus guide's estimate for rainwater (0.1) and its limits (2 rain : 1 well for sensitive plants, 1 : 1 for moderate ones), and the garden design's 15 % extra.",
+      problems: {
+        well: "The well's salinity must be between 0.1 and 20 dS/m.",
+        rain: "The rain's salinity must be between 0 and 5 dS/m, and below the well's.",
+        limit: "A limit must be between 0.1 and 20 dS/m, or empty for no limit.",
+        extra: "The extra must be between 0 and 50 %.",
+      },
+    },
+  },
+
   /** Check before planting: a species weighed against the sites and what already grows there. */
   check: {
     title: "Check before planting",
@@ -889,9 +1030,9 @@ export const en = {
     version: "Version",
     installTitle: "Install on the phone",
     installBody: "Open this page in Chrome, then menu → Add to Home screen.",
-    phaseTitle: "Phase 21",
+    phaseTitle: "Phase 22",
     phaseBody:
-      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, the spraying conditions on Today every day: good, fair or poor now, why, and the next good window, and now Diagnose from Capture without opening the plant: the plants near where the photo was taken, a search, or a plant with no record that Claude names too.",
+      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, the spraying conditions on Today every day: good, fair or poor now, why, and the next good window, Diagnose from Capture without opening the plant: the plants near where the photo was taken, a search, or a plant with no record that Claude names too, and now the calculators: the amount for your sprayer from the rate on a product's label, in rainwater, and litres split into rain and well water for the salt, with this week's waterings per site.",
     reminders: {
       title: "Reminders",
       body: "Every morning at 06:00, one notification per site with the tasks due today, the overdue ones, and the windows that open soon, and a weather notification when an alert or a rain skip applies.",
