@@ -13,7 +13,7 @@ import { useAuth } from "../../lib/auth-context";
 import { addDays, localIsoDate } from "../../lib/dates";
 import { listWeather, listWeekWaterings } from "../../lib/db";
 import { describeError, isNetworkFailure, phoneOnline } from "../../lib/errors";
-import { parseDecimal, roundLitres } from "../../lib/numbers";
+import { readFigure, roundLitres } from "../../lib/numbers";
 import { WRITE_TIMEOUT_MS } from "../../lib/offline";
 import { shortDate } from "../../lib/today";
 import { useWaterSettings } from "../../lib/useCalc";
@@ -30,8 +30,9 @@ function BlendCard({ settings }: { settings: WaterSettings }) {
   const C = t.calc;
   const [text, setText] = useState("");
   const [level, setLevel] = useState<SaltLevel>("sensitive");
-  const typed = parseDecimal(text);
-  const litres = typed !== null && typed > 0 && typed <= MAX_BLEND_LITRES ? typed : null;
+  // Any litres above zero, up to the most the card takes.
+  const typed = readFigure(text, Number.MIN_VALUE, MAX_BLEND_LITRES);
+  const litres = typed.value;
   const share = rainShare(settings.limit[level], settings);
   const split = litres === null ? null : splitLitres(litres, share);
   const ec = Math.round(mixEc(share, settings) * 10) / 10;
@@ -53,7 +54,7 @@ function BlendCard({ settings }: { settings: WaterSettings }) {
         ))}
       </div>
       <div className="mix-result" aria-live="polite">
-        {split ? <div className="mix-amount blend-amount">{C.blendResult(split.rain, split.well)}</div> : <p className="small muted">{C.blendEmpty}</p>}
+        {split ? <div className="mix-amount blend-amount">{C.blendResult(split.rain, split.well)}</div> : <p className="small muted">{typed.thousands ? C.thousands : C.blendEmpty}</p>}
         <div>
           {blendText(share)} · {C.about(ec)}
         </div>

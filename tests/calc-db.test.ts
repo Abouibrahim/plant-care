@@ -3,11 +3,14 @@
 // the phone so the spray mix opens with no signal.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WATER_SETTINGS, type SprayProduct } from "../src/types";
-import { resetState, sharedState } from "./mockdb";
+import { resetState, sharedState, type QueryInfo } from "./mockdb";
+
+/** The tables each query read or wrote, for the tests that count them. */
+const queries: QueryInfo[] = [];
 
 vi.mock("../src/lib/supabase", async () => {
   const { makeDb, sharedState } = await import("./mockdb");
-  return { supabase: makeDb(sharedState), PHOTOS_BUCKET: "photos", supabaseConfigured: true };
+  return { supabase: makeDb(sharedState, { onQuery: (q) => queries.push({ ...q }) }), PHOTOS_BUCKET: "photos", supabaseConfigured: true };
 });
 
 /** A localStorage for the tests. */
@@ -28,12 +31,14 @@ vi.stubGlobal("localStorage", memoryStorage());
 
 const { loadSprayShelf, saveSprayShelf, loadWaterSettings, saveWaterSettings, listWeekWaterings } = await import("../src/lib/db");
 const { keptShelf, keepShelf, keptWater, keepWater, readCalcTab, writeCalcTab, keptTankLitres, keepTankLitres } = await import("../src/lib/calcKept");
+const { openWaterFigures } = await import("../src/lib/useCalc");
 
 const soap: SprayProduct = { id: "a", name: "Savon noir", unit: "ml", basis: "percent", rate: 1, rate_max: 2, water_per_ha: null, note: "Rainwater only" };
 
 beforeEach(() => {
   resetState(sharedState);
   localStorage.clear();
+  queries.length = 0;
 });
 
 describe("the settings rows", () => {
@@ -64,6 +69,37 @@ describe("a bounded read or write", () => {
     await expect(loadSprayShelf(AbortSignal.abort())).rejects.toThrow(/abort/i);
     await expect(loadWaterSettings(AbortSignal.abort())).rejects.toThrow(/abort/i);
     await expect(listWeekWaterings("2026-12-22", AbortSignal.abort())).rejects.toThrow(/abort/i);
+  });
+});
+
+describe("the water figures the Settings card opens with", () => {
+  const kept = { ...DEFAULT_WATER_SETTINGS, well_ec: 3.4 };
+
+  it("without a session: the phone's copy, with no read, and the copy left as it was", async () => {
+    // The server holds no row, as a read under the anon key finds: such a read would bring the starting values.
+    keepWater(kept);
+    expect(await openWaterFigures(false)).toEqual({ settings: kept, fromServer: false });
+    expect(queries).toEqual([]);
+    expect(keptWater()).toEqual(kept);
+  });
+
+  it("without a session or a copy: the starting values", async () => {
+    expect(await openWaterFigures(false)).toEqual({ settings: DEFAULT_WATER_SETTINGS, fromServer: false });
+    expect(queries).toEqual([]);
+  });
+
+  it("with a session: the server's row, kept on the phone", async () => {
+    keepWater(kept);
+    await saveWaterSettings({ ...DEFAULT_WATER_SETTINGS, well_ec: 3.6 });
+    const opened = await openWaterFigures(true);
+    expect(opened).toEqual({ settings: { ...DEFAULT_WATER_SETTINGS, well_ec: 3.6 }, fromServer: true });
+    expect(keptWater()?.well_ec).toBe(3.6);
+  });
+
+  it("with a session and a read that fails: the failure thrown, the copy left as it was", async () => {
+    keepWater(kept);
+    await expect(openWaterFigures(true, AbortSignal.abort())).rejects.toThrow(/abort/i);
+    expect(keptWater()).toEqual(kept);
   });
 });
 

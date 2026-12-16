@@ -8,6 +8,8 @@ const frNumber = (n: number) => String(n).replace(".", ",");
 /** A number as the calculators show it (Phase 22): 1 200 and 1,5. */
 const calcNum = (n: number) => n.toLocaleString("fr", { maximumFractionDigits: 2 });
 const UNIT_TEXT = { ml: "mL", l: "L", g: "g", kg: "kg" };
+const THOUSANDS =
+  "Un point ou une virgule avant trois chiffres se lit comme un millier ou comme une décimale. Tapez mille ainsi : 1000, et une décimale avec moins de chiffres après la virgule, par exemple 1,5.";
 
 export const fr: Strings = {
   app: {
@@ -477,6 +479,7 @@ export const fr: Strings = {
     saveSize: "Garder cette taille",
     removeSize: (litres) => `Retirer ${calcNum(litres)} L`,
     noTank: "Tapez les litres dans la cuve, ou choisissez une de vos tailles.",
+    thousands: THOUSANDS,
     amount: (value, unit) => `${calcNum(value)} ${UNIT_TEXT[unit]}`,
     range: (min, max, unit) => `${min === max ? calcNum(min) : `${calcNum(min)}–${calcNum(max)}`} ${UNIT_TEXT[unit]}`,
     inWater: (litres) => `dans ${calcNum(litres)} L d'eau de pluie`,
@@ -519,6 +522,7 @@ export const fr: Strings = {
         range: "Le haut de la fourchette doit être au moins égal à la dose.",
         water: "Tapez les litres d'eau par hectare indiqués sur l'étiquette.",
         percent: "Un pourcentage ne peut pas dépasser 100.",
+        thousands: THOUSANDS,
       },
     },
 
@@ -553,6 +557,7 @@ export const fr: Strings = {
     settings: {
       title: "Eau",
       intro: "Le sel de vos deux eaux, le maximum que supporte chaque groupe de plantes, et le supplément qui chasse le sel sous les racines. Le calculateur Eau partage les litres entre pluie et puits avec ces valeurs.",
+      offline: "Pas de connexion : voici les chiffres gardés sur ce téléphone. Vous pourrez les changer quand l'application sera de nouveau connectée.",
       well: "Salinité de l'eau du puits (dS/m)",
       rain: "Salinité de l'eau de pluie (dS/m)",
       limits: {

@@ -8,7 +8,7 @@ import { Plus, X } from "lucide-react";
 import { Banner } from "../../components/Banner";
 import { t } from "../../i18n";
 import { keepTankLitres, keptTankLitres } from "../../lib/calcKept";
-import { parseDecimal } from "../../lib/numbers";
+import { readFigure } from "../../lib/numbers";
 import { addTank, displayRange, MAX_PRODUCTS, MAX_TANK, MIN_TANK, mixAmount } from "../../lib/sprayMix";
 import { useSprayShelf } from "../../lib/useCalc";
 import type { SprayProduct } from "../../types";
@@ -30,8 +30,8 @@ export function SprayMix({ compact = false }: { compact?: boolean }) {
   // A size saved under the tank field, or removed from the sprayers card: its failure shows where the tap was.
   const [sizeError, setSizeError] = useState<{ at: "save" | "remove"; text: string } | null>(null);
 
-  const typed = parseDecimal(tankText);
-  const tank = typed !== null && typed >= MIN_TANK && typed <= MAX_TANK ? typed : null;
+  const typed = readFigure(tankText, MIN_TANK, MAX_TANK);
+  const tank = typed.value;
   // One product is chosen without a tap; with several, the grower picks.
   const product = shelf.products.find((p) => p.id === chosenId) ?? (shelf.products.length === 1 ? shelf.products[0] : null);
   const amount = product && tank !== null ? mixAmount(product, tank) : null;
@@ -41,8 +41,8 @@ export function SprayMix({ compact = false }: { compact?: boolean }) {
 
   function typeTank(text: string) {
     setTankText(text);
-    const n = parseDecimal(text);
-    if (n !== null && n >= MIN_TANK && n <= MAX_TANK) keepTankLitres(n);
+    const n = readFigure(text, MIN_TANK, MAX_TANK).value;
+    if (n !== null) keepTankLitres(n);
   }
 
   function chooseTank(litres: number) {
@@ -179,7 +179,7 @@ export function SprayMix({ compact = false }: { compact?: boolean }) {
           {!product ? (
             <p className="small muted">{C.chooseProduct}</p>
           ) : tank === null ? (
-            <p className="small muted">{C.noTank}</p>
+            <p className="small muted">{typed.thousands ? C.thousands : C.noTank}</p>
           ) : (
             <>
               {shown && <div className="mix-amount">{C.range(shown.min, shown.max, shown.unit)}</div>}

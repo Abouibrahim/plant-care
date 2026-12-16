@@ -3,7 +3,7 @@
 // grower typed, and a rate it cannot read gives no amount rather than a guess. Also the cleaning of
 // the `spray:shelf` settings row, whatever an older build or a hand edit left in it.
 import type { ProductUnit, RateBasis, SprayProduct, SprayShelf } from "../types";
-import { parseDecimal, roundAmount } from "./numbers";
+import { looksLikeThousands, parseDecimal, roundAmount } from "./numbers";
 
 export const MAX_PRODUCTS = 40;
 export const MAX_TANKS = 6;
@@ -85,7 +85,13 @@ export interface ProductDraft {
   note: string;
 }
 
-export type ProductProblem = "name" | "rate" | "range" | "water" | "percent";
+export type ProductProblem = "name" | "rate" | "range" | "water" | "percent" | "thousands";
+
+/** A stored figure put back in the form: 1.125 as "1.1250", which the form reads as itself, not as a thousand. */
+function figureText(n: number): string {
+  const text = String(n);
+  return looksLikeThousands(text) ? `${text}0` : text;
+}
 
 /** The form's fields for a product, or empty ones for a new product (mL per 100 L). */
 export function draftOf(p: SprayProduct | null): ProductDraft {
@@ -94,9 +100,9 @@ export function draftOf(p: SprayProduct | null): ProductDraft {
     name: p.name,
     unit: p.unit,
     basis: p.basis,
-    rate: String(p.rate),
-    rate_max: p.rate_max === null ? "" : String(p.rate_max),
-    water_per_ha: p.water_per_ha === null ? "" : String(p.water_per_ha),
+    rate: figureText(p.rate),
+    rate_max: p.rate_max === null ? "" : figureText(p.rate_max),
+    water_per_ha: p.water_per_ha === null ? "" : figureText(p.water_per_ha),
     note: p.note,
   };
 }
@@ -105,10 +111,12 @@ export function draftOf(p: SprayProduct | null): ProductDraft {
 export function readDraft(d: ProductDraft, id: string): { product: SprayProduct } | { problem: ProductProblem } {
   const name = d.name.trim().slice(0, MAX_PRODUCT_NAME);
   if (!name) return { problem: "name" };
+  if (looksLikeThousands(d.rate)) return { problem: "thousands" };
   const rate = parseDecimal(d.rate);
   if (rate === null || rate <= 0) return { problem: "rate" };
   let rateMax: number | null = null;
   if (d.rate_max.trim()) {
+    if (looksLikeThousands(d.rate_max)) return { problem: "thousands" };
     const top = parseDecimal(d.rate_max);
     if (top === null || top < rate) return { problem: "range" };
     rateMax = top === rate ? null : top;
@@ -116,6 +124,7 @@ export function readDraft(d: ProductDraft, id: string): { product: SprayProduct 
   if (d.basis === "percent" && (rateMax ?? rate) > 100) return { problem: "percent" };
   let waterPerHa: number | null = null;
   if (d.basis === "per_ha") {
+    if (looksLikeThousands(d.water_per_ha)) return { problem: "thousands" };
     waterPerHa = parseDecimal(d.water_per_ha);
     if (waterPerHa === null || waterPerHa <= 0) return { problem: "water" };
   }

@@ -1,8 +1,8 @@
 // The spray mix's rules (Phase 22): a rate copied from a label turned into the amount for a tank,
 // the numbers the grower types, and the shelf of products and sprayer sizes as it is stored.
 import { describe, expect, it } from "vitest";
-import { parseDecimal, roundAmount, roundLitres } from "../src/lib/numbers";
-import { addTank, displayAmount, displayRange, mixAmount, perLitre, readDraft, sprayShelf, type ProductDraft, type RatePart } from "../src/lib/sprayMix";
+import { looksLikeThousands, parseDecimal, readFigure, roundAmount, roundLitres } from "../src/lib/numbers";
+import { addTank, displayAmount, displayRange, draftOf, mixAmount, perLitre, readDraft, sprayShelf, type ProductDraft, type RatePart } from "../src/lib/sprayMix";
 
 describe("parseDecimal", () => {
   it("reads a dot or a comma", () => {
@@ -13,6 +13,31 @@ describe("parseDecimal", () => {
 
   it("refuses the rest", () => {
     for (const s of ["", " ", "abc", "1.2.3", "1,5,0", "--1", "1 5", "1e3"]) expect(parseDecimal(s)).toBeNull();
+  });
+});
+
+describe("a figure that reads as a thousand or as a decimal", () => {
+  it("is a dot or comma before exactly three figures, after a whole part of 1 to 999", () => {
+    for (const s of ["1.000", "1,000", " 2,500 ", "100.000", "12.125"]) expect(looksLikeThousands(s)).toBe(true);
+    for (const s of ["1.5", "0,125", "0.500", "1000", "1.0000", "16", "1 000", "", "abc"]) expect(looksLikeThousands(s)).toBe(false);
+  });
+
+  it("gives a field no value, and says so", () => {
+    expect(readFigure("1.000", 0.1, 2000)).toEqual({ value: null, thousands: true });
+    expect(readFigure("1,000", 0.1, 2000)).toEqual({ value: null, thousands: true });
+    expect(readFigure("1000", 0.1, 2000)).toEqual({ value: 1000, thousands: false });
+    expect(readFigure("16", 0.1, 2000)).toEqual({ value: 16, thousands: false });
+    expect(readFigure("2500", 0.1, 2000)).toEqual({ value: null, thousands: false });
+    expect(readFigure("", 0.1, 2000)).toEqual({ value: null, thousands: false });
+  });
+
+  it("is not a thousand grouped by spaces, the French way, which reads at once", () => {
+    expect(parseDecimal("1 000")).toBe(1000);
+    expect(parseDecimal("1\u00a0000")).toBe(1000);
+    expect(parseDecimal("12\u202f500,5")).toBe(12500.5);
+    expect(parseDecimal("1 000 000")).toBe(1000000);
+    expect(readFigure("1 000", 0.1, 2000)).toEqual({ value: 1000, thousands: false });
+    for (const s of ["1 00", "1000 000", "1 000 00", "1  000"]) expect(parseDecimal(s)).toBeNull();
   });
 });
 
@@ -102,6 +127,29 @@ describe("readDraft", () => {
     expect(readDraft(d({ basis: "per_ha", water_per_ha: "" }), "a")).toEqual({ problem: "water" });
     expect(readDraft(d({ basis: "percent", rate: "120" }), "a")).toEqual({ problem: "percent" });
     expect(readDraft(d({ basis: "percent", rate: "1", rate_max: "101" }), "a")).toEqual({ problem: "percent" });
+  });
+
+  it("refuses a figure that reads as a thousand or as a decimal, in the rate, its range and the water", () => {
+    const ha = (x: Partial<ProductDraft>) => d({ basis: "per_ha", unit: "l", rate: "2", water_per_ha: "400", ...x });
+    expect(readDraft(ha({ water_per_ha: "1.000" }), "a")).toEqual({ problem: "thousands" });
+    expect(readDraft(ha({ water_per_ha: "1,000" }), "a")).toEqual({ problem: "thousands" });
+    expect(readDraft(ha({ rate: "1.500" }), "a")).toEqual({ problem: "thousands" });
+    expect(readDraft(ha({ rate_max: "2,500" }), "a")).toEqual({ problem: "thousands" });
+    // The water field is not used for another basis, so what it holds does not stop the form.
+    expect(readDraft(d({ water_per_ha: "1.000" }), "a")).toMatchObject({ product: { water_per_ha: null } });
+  });
+
+  it("opens a stored product in a form that saves it unchanged, three decimals included", () => {
+    const p = { id: "a", name: "Neem", unit: "ml" as const, basis: "per_l" as const, rate: 1.125, rate_max: 2.25, water_per_ha: null, note: "" };
+    expect(readDraft(draftOf(p), "a")).toEqual({ product: p });
+    const ha = { ...p, basis: "per_ha" as const, rate: 2, rate_max: null, water_per_ha: 1000 };
+    expect(readDraft(draftOf(ha), "a")).toEqual({ product: ha });
+  });
+
+  it("reads a water per hectare typed 1000 or 1 000", () => {
+    const ha = (x: Partial<ProductDraft>) => d({ basis: "per_ha", unit: "l", rate: "2", water_per_ha: "400", ...x });
+    expect(readDraft(ha({ water_per_ha: "1000" }), "a")).toMatchObject({ product: { water_per_ha: 1000 } });
+    expect(readDraft(ha({ water_per_ha: "1 000" }), "a")).toMatchObject({ product: { water_per_ha: 1000 } });
   });
 
   it("trims and cuts, and drops a range that is one figure", () => {

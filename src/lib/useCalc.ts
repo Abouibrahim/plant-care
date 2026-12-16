@@ -127,6 +127,19 @@ export interface WaterSettingsView {
   status: CalcStatus;
 }
 
+/**
+ * The water figures the Settings card opens with. With a session, the server's row, kept on the
+ * phone. Without one (the offline shell), the phone's copy or the starting values, and no read: a
+ * read under the anon key finds no row, and keeping what it brings would put the starting values
+ * over the grower's own figures.
+ */
+export async function openWaterFigures(signedIn: boolean, signal?: AbortSignal): Promise<{ settings: WaterSettings; fromServer: boolean }> {
+  if (!signedIn) return { settings: keptWater() ?? DEFAULT_WATER_SETTINGS, fromServer: false };
+  const settings = await loadWaterSettings(signal);
+  keepWater(settings);
+  return { settings, fromServer: true };
+}
+
 /** The water numbers for the calculators: the phone's copy at once (the starting values without one), then the server's. */
 export function useWaterSettings(): WaterSettingsView {
   const { value, status } = useKeptRead(loadWaterSettings, keepWater, () => keptWater() ?? DEFAULT_WATER_SETTINGS);

@@ -35,7 +35,6 @@ import {
   loadDailyStart,
   loadLang,
   loadUsage,
-  loadWaterSettings,
   loadWeatherSettings,
   loadZones,
   siteZones,
@@ -56,6 +55,7 @@ import { disablePush, enablePush, getPushState, PushError, type PushState } from
 import { runState } from "../lib/record";
 import { estimateCost, formatDollars, monthOf, previousMonth, PRICES_PER_MILLION } from "../lib/usage";
 import { keepWater } from "../lib/calcKept";
+import { openWaterFigures } from "../lib/useCalc";
 import { WRITE_TIMEOUT_MS } from "../lib/offline";
 import { rainShare, readWaterFields, waterProblem, type WaterFields, type WaterProblem } from "../lib/waterBlend";
 import { TOWN } from "../lib/weather";
@@ -469,7 +469,11 @@ function waterFieldsOf(s: WaterSettings): WaterFields {
 /** Water (Phase 22): the salinity of the well and of the rain, the most salt each group of plants takes, and the extra on water with well water in it; the Water calculator splits litres with them. */
 function WaterSettingsCard() {
   const W = t.calc.settings;
+  const { session } = useAuth();
+  const signedIn = session !== null;
   const [fields, setFields] = useState<WaterFields | null>(null);
+  // The fields can be changed and saved only once the server's row has been read: the phone's copy is shown read-only.
+  const [fromServer, setFromServer] = useState(false);
   const [missing, setMissing] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [problem, setProblem] = useState<WaterProblem | null>(null);
@@ -479,11 +483,12 @@ function WaterSettingsCard() {
 
   useEffect(() => {
     let active = true;
-    loadWaterSettings(AbortSignal.timeout(WRITE_TIMEOUT_MS))
-      .then((s) => {
+    // Without a session (the offline shell) this makes no read and shows the phone's copy.
+    openWaterFigures(signedIn, AbortSignal.timeout(WRITE_TIMEOUT_MS))
+      .then((opened) => {
         if (!active) return;
-        setFields(waterFieldsOf(s));
-        keepWater(s);
+        setFields(waterFieldsOf(opened.settings));
+        setFromServer(opened.fromServer);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -493,7 +498,7 @@ function WaterSettingsCard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [signedIn]);
 
   function change(patch: Partial<WaterFields>) {
     setFields((f) => (f ? { ...f, ...patch } : f));
@@ -502,7 +507,7 @@ function WaterSettingsCard() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!fields || saving) return;
+    if (!fields || saving || !fromServer) return;
     const next = readWaterFields(fields);
     const wrong = waterProblem(next);
     setProblem(wrong);
@@ -533,7 +538,7 @@ function WaterSettingsCard() {
         autoComplete="off"
         placeholder={placeholder}
         aria-invalid={problem !== null && (problem === key || (problem === "limit" && SALT_LEVELS.includes(key as SaltLevel))) ? true : undefined}
-        disabled={saving}
+        disabled={saving || !fromServer}
         onChange={(e) => change({ [key]: e.target.value })}
       />
       {hint && <small className="muted field-hint">{hint}</small>}
@@ -548,6 +553,7 @@ function WaterSettingsCard() {
       {fields && (
         <form onSubmit={(e) => void save(e)} noValidate>
           <p className="small muted">{W.intro}</p>
+          {!signedIn && <p className="small muted">{W.offline}</p>}
           <div className="field-row">
             {field("well", W.well)}
             {field("rain", W.rain)}
@@ -566,13 +572,13 @@ function WaterSettingsCard() {
             </p>
           )}
           <div className="row wrap">
-            <button type="submit" className="btn primary" disabled={saving}>
+            <button type="submit" className="btn primary" disabled={saving || !fromServer}>
               {saving ? t.common.saving : t.common.save}
             </button>
             <button
               type="button"
               className="btn"
-              disabled={saving}
+              disabled={saving || !fromServer}
               onClick={() => {
                 setFields(waterFieldsOf(DEFAULT_WATER_SETTINGS));
                 setProblem(null);

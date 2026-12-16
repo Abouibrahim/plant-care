@@ -7,6 +7,8 @@ const calcNum = (n: number) => n.toLocaleString("en", { maximumFractionDigits: 2
 type CalcUnit = "ml" | "l" | "g" | "kg";
 type CalcBasis = "per_l" | "per_100l" | "per_ha" | "percent";
 const UNIT_TEXT: Record<CalcUnit, string> = { ml: "mL", l: "L", g: "g", kg: "kg" };
+/** A figure the calculators refuse because it reads two ways (Phase 22): shown under a litres field and by the product form. */
+const THOUSANDS = "A dot or comma before three figures reads as a thousand or as a decimal. Type a thousand as 1000, and a decimal with fewer figures after the point, such as 1.5.";
 /** A label's rate as the spray mix prints it back. */
 interface CalcRate {
   rate: number;
@@ -512,6 +514,7 @@ export const en = {
     saveSize: "Save this size",
     removeSize: (litres: number) => `Remove ${calcNum(litres)} L`,
     noTank: "Type the litres in the tank, or choose one of your sizes.",
+    thousands: THOUSANDS,
     amount: (value: number, unit: CalcUnit) => `${calcNum(value)} ${UNIT_TEXT[unit]}`,
     range: (min: number, max: number, unit: CalcUnit) => `${min === max ? calcNum(min) : `${calcNum(min)}–${calcNum(max)}`} ${UNIT_TEXT[unit]}`,
     inWater: (litres: number) => `in ${calcNum(litres)} L of rainwater`,
@@ -555,6 +558,7 @@ export const en = {
         range: "The top of the range must be at least the rate.",
         water: "Type the litres of water per hectare the label gives.",
         percent: "A percentage cannot be above 100.",
+        thousands: THOUSANDS,
       },
     },
 
@@ -591,6 +595,7 @@ export const en = {
     settings: {
       title: "Water",
       intro: "The salt in your two waters, the most each group of plants takes, and the extra that washes salt below the roots. The Water calculator splits litres into rain and well water with these.",
+      offline: "No connection: these are the figures kept on this phone. You can change them once the app is connected again.",
       well: "Well water salinity (dS/m)",
       rain: "Rainwater salinity (dS/m)",
       limits: {
