@@ -1,6 +1,6 @@
 # Plant Care user guide
 
-For version 0.21.0, as of 16 December 2026.
+For version 0.22.0, as of 16 December 2026.
 
 Plant Care is a phone app for one grower and two sites in Cap Bon: the walled backyard at home and the farm at borgdanet, Menzel Bouzelfa. You photograph a plant and Claude names it and writes a care profile for these sites. The app turns that profile into dated tasks, a morning notification and a daily round on the Today screen. Chapters 1 to 14 cover using the app, chapter 15 covers setup and administration for the owner, and chapter 16 lists what the app does not do.
 
@@ -36,13 +36,14 @@ In this guide, **bold** words are things you tap, named as the English screens n
 - **Questions.** Ask Claude holds a conversation about one plant, drawing on its profile, tasks, diagnoses, zone neighbours and the weather. Each answer is kept in the plant's journal.
 - **Check before planting.** Before you buy a plant, Claude weighs it against the saline well, the lime soil, the climate, the animals, the space and the pests. It gives a verdict, where and when to plant, what to look for at the nursery and better choices.
 - **Weather.** The local forecast (Open-Meteo) shows on Today, with alerts for heat, sirocco, frost, gales and heavy rain. The morning run skips waterings after rain, and Today shows every day whether now is a good, fair or poor hour to spray, and the next good window.
+- **Calculators.** The spray mix turns the rate you copied from a product's label into the amount for the sprayer in your hand, always in rainwater; the app suggests no dose. The water calculator splits litres into rain and well water so the salt stays under what each group of plants takes, and adds up this week's waterings per site in the same way.
 - **Journal and care log.** Each plant keeps a dated journal of photos, tasks done or skipped, diagnoses, treatments and questions. Care done without a reminder can be logged, and a one-off reminder set.
 - **Finding plants.** The Plants list filters by site, zone and species, sorts by tag, zone or what is due, and moves several plants to a zone in one go, with Undo. The species library has a search too.
 - **Map and tree tags.** The plants show on a map with pins coloured by what is due. Each plant can be placed from the phone's GPS or by hand, and a sheet of QR tags can be printed so that the phone's camera opens a tree's page.
-- **Settings.** English or French, a list of zones per site, the rain-skip threshold, CSV exports of the plants and the tasks, and a backup of everything in one file, to keep off the phone.
+- **Settings.** English or French, a list of zones per site, the rain-skip threshold, the water figures for the calculators, CSV exports of the plants and the tasks, and a backup of everything in one file, to keep off the phone.
 - **Private.** Only the owner's account can read or write the data or use the Claude calls.
 
-Only Capture, a profile rewrite, Diagnose, Ask Claude, Check before planting and Get derja words (or Refresh words) call Claude. Everything else, the daily round, the morning run and the weather included, costs nothing (chapter 13).
+Only Capture, a profile rewrite, Diagnose, Ask Claude, Check before planting and Get derja words (or Refresh words) call Claude. Everything else, the daily round, the morning run, the weather and the calculators included, costs nothing (chapter 13).
 
 ## 2. Words used in this guide
 
@@ -97,7 +98,7 @@ After an update, the app finds the new version the next time it starts afresh; s
 
 ### Finding your way
 
-- The tab bar has **Today**, **Plants**, the round camera button in the middle (Capture), **Species** and **Settings**.
+- The tab bar has **Today**, **Plants**, the round camera button in the middle (Capture), **Species** and **Settings**. The calculators open from the button beside **Refresh** at the top of Today.
 - The badge on Today counts the tasks late or due today at both sites ("99+" above 99). An open window counts on its first day and again once it has ended, not in between. Without a connection it counts the list kept on the phone, less the actions waiting to be sent. Browsers that support icon badges also show it on the app's icon; Chrome on Android does not.
 - Full-screen sheets (Diagnose, Ask Claude, Log something done, Position, Move to zone) close with their **×** or with the phone's back gesture. While a sheet is working, with Claude answering or a save running, it stays open.
 - Light or dark follows the phone. With the phone's reduce-motion setting on, the animations, the falling leaves and the vibration are off.
@@ -109,7 +110,7 @@ After an update, the app finds the new version the next time it starts afresh; s
 
 Today lists every task still to do that falls due today or in the next six days, plus anything older still undone, open windows included. It groups them by site, Farm first. In each site the work due now (late, due today, a window that is open, opens today or has ended) comes by kind of task, in the calendar's order: Water, Prune, Feed, Mulch, Harvest, Scout, Propagate, Protect. Inside a kind the cards come late first, then due today, then open windows. The coming days follow under "Later this week", by day.
 
-At the top, over a garden scene that follows the hour, are the date, a greeting and a pill with the week's summary ("12 tasks this week, 3 overdue"). The summary counts both sites, whatever you have filtered. "Overdue" counts only late tasks, not open windows.
+At the top, over a garden scene that follows the hour, are the date, a greeting and a pill with the week's summary ("12 tasks this week, 3 overdue"), with the calculators button and **Refresh** at the top right. The summary counts both sites, whatever you have filtered. "Overdue" counts only late tasks, not open windows.
 
 ### Today's round and the streak
 
@@ -246,7 +247,28 @@ Under the round card, the Weather card shows:
 
 The card fetches a new forecast itself when today's is missing or more than six hours old, at most every half hour ("Updating the forecast…"). A failed fetch leaves the stored figures on screen. The card stays hidden until the weather table exists (chapter 15); before the first forecast is stored it shows only its heading while it fetches.
 
-**Spraying (savon noir, oils).** The block shows every day, at the top of the card (since 0.20.0; before, only when something called for a spray). Its first line says how the hour on the phone suits spraying, with a coloured dot: "Good now, until 11:00" (green), "Fair now (warm, 30°)" (amber), "Poor now (wind 24 km/h)" (red). A fair or poor hour gives its main reason: rain due within six hours first, then the wind, the gusts, the heat, or "no forecast" when a figure is missing. The next line gives the next good window, "Next good: tomorrow 07:00–10:00", or "No good window in the next 3 days". Before 06:00 and from 19:00 only that next window shows. Below come today, tomorrow and the day after, each with a bar of thirteen hours from 06:00 to 18:00 (green good, amber fair, red poor, today's past hours faded) above its good windows, for example "06:00–10:00 (passed), 16:00–19:00"; today's windows read "(passed)" or "(now)" by the phone's clock, and "no calm, cool, dry window" means there is none that day. Tap a day to list why its hours are fair or poor ("11:00–13:00 fair: warm, 31°") with the rule. When a scout, protect, prune or feed task due by tomorrow asks for a spray in its title or instruction (late tasks and open windows included), or a plant's latest diagnosis of the last 14 days does, the block also names up to three plants ("For FIG-01, OL-01, OL-03 +1"). A task's words are read by a rule that can misread an unusual sentence, which is why the block names the plants it counted. The graded hours come with each forecast fetch; until the first fetch after the update, the block says only whether the hour is inside a good window ("Not a good hour now") and shows no bars. Chapter 11 gives the rule.
+**Spraying (savon noir, oils).** The block shows every day, at the top of the card (since 0.20.0; before, only when something called for a spray). Its first line says how the hour on the phone suits spraying, with a coloured dot: "Good now, until 11:00" (green), "Fair now (warm, 30°)" (amber), "Poor now (wind 24 km/h)" (red). A fair or poor hour gives its main reason: rain due within six hours first, then the wind, the gusts, the heat, or "no forecast" when a figure is missing. The next line gives the next good window, "Next good: tomorrow 07:00–10:00", or "No good window in the next 3 days". Before 06:00 and from 19:00 only that next window shows. Below come today, tomorrow and the day after, each with a bar of thirteen hours from 06:00 to 18:00 (green good, amber fair, red poor, today's past hours faded) above its good windows, for example "06:00–10:00 (passed), 16:00–19:00"; today's windows read "(passed)" or "(now)" by the phone's clock, and "no calm, cool, dry window" means there is none that day. Tap a day to list why its hours are fair or poor ("11:00–13:00 fair: warm, 31°") with the rule. When a scout, protect, prune or feed task due by tomorrow asks for a spray in its title or instruction (late tasks and open windows included), or a plant's latest diagnosis of the last 14 days does, the block also names up to three plants ("For FIG-01, OL-01, OL-03 +1"). A task's words are read by a rule that can misread an unusual sentence, which is why the block names the plants it counted. The graded hours come with each forecast fetch; until the first fetch after the update, the block says only whether the hour is inside a good window ("Not a good hour now") and shows no bars. Chapter 11 gives the rule. **Mix a spray**, on the block's title line, opens the spray mix (next section).
+
+### Calculators: spray mix and water
+
+The calculator button, beside **Refresh** at the top of Today, opens **Calculators** with two tabs, **Spray mix** and **Water**. The tab you last tapped opens the next time; **Mix a spray** on the weather card opens Spray mix. The **‹** at the top returns to Today. No calculator calls Claude, and none records work: log a spray with **Mark treated** on its diagnosis or **Done** on its task, and a watering with **Done**.
+
+**Spray mix.** The app holds no dose of its own: you copy each product from its label once, and every mix is worked out from that.
+
+1. Tap **Add a product** (the first time, under "Copy your first product from its label: the app never suggests a dose."). Type the name as on the label and the **Rate on the label**; for a range such as 100–150, type the top in **To, for a range**. Choose the unit (**mL**, **L**, **g**, **kg**) and what the rate is for: **per 100 L**, **per litre**, **per hectare** or **%** (1 % is 10 mL or 10 g in a litre of water). A rate per hectare also needs **Litres of water per hectare, from the label**. **The label's warnings** take up to 300 characters and show under every mix of the product. Decimals take a dot or a comma. A dot or comma before exactly three figures, as in 1.000 or 2,500, reads as a thousand on some labels and as a decimal on others, so the form refuses it rather than guess: type a thousand as 1000 or 1 000, and two and a half as 2.5. Tap **Save**. A figure the form cannot use is named ("The top of the range must be at least the rate.", "A percentage cannot be above 100.") and nothing is saved.
+2. Tap the product (with only one, it is chosen for you), then one of your sprayer sizes, or type the litres in the tank. Litres typed as 1.000 or 1,000 give no amount, for the same reason as in the form; 1000 or 1 000 does.
+3. The result reads the amount to measure, such as "24 mL", or "16–24 mL" for a range; "in 16 L of rainwater"; the label line ("Label: 100–150 mL per 100 L"); the label's warnings; and "Rainwater, not the well: its chloride scorches wet leaves." Amounts are given to 0.1 below 10, in whole numbers up to 999, then in L or kg with two decimals.
+
+**Save this size**, beside the litres, keeps them as a button (six at most, the newest first); **Your sprayers** removes one with its ×. **Edit** on a product opens its form, where **Delete** removes it after a confirmation. Up to 40 products ("40 products at most: delete one to add another.").
+
+Your products and sizes are kept on the phone after every read and save, so the mix works without a connection: the screen says "No connection: your products as this phone last saw them. Adding or changing one needs a connection." with **Retry**, and the buttons that change them wait. They also wait until the products have been read once from the server, so a copy on the phone never writes over the stored list. A save that fails keeps the form open with what you typed and the reason.
+
+**Water.** The well is salty (3.08 dS/m in your analysis of July 2021), so each group of plants gets enough rain in its water to stay under the most salt it takes. The groups are the salt tolerance written on each species profile: sensitive, moderate and tolerant. The figures come from **Settings → Water** (chapter 10).
+
+- **Rain and well water**: type the litres to give and tap the group's salt tolerance. The card reads "600 L rain + 300 L well" and "2 rain : 1 well · about 1.1 dS/m". The blend is written as a simple ratio when one is within three points of it, otherwise as a share of rain ("70 % rain"), and "rain only" or "well water alone" at the ends. A group with no limit, or a limit at or above the well's salinity, takes well water alone. This card works without a connection, from the figures last read. Its last line gives the figures in use, with a link to **Settings → Water**.
+- **This week's watering**: the waterings due from today to six days on, late ones included, with the litres the care calendar wrote in their titles, as Today shows them. Each site (and each zone, when a site has more than one) shows its total with the rain and the well litres. **Show each plant** lists each record, such as "Lettuce ×100 · 1 watering · 175 L · 2 rain : 1 well". The litres include the extra (15 % unless you change it) on water with well water in it, which washes the salt below the roots; rain-only water gets none. That is why a line can read more than Today's figure: 100 lettuces at 1.5 L are 150 L on Today and 175 L here. A plant whose species gives no salt tolerance counts as sensitive and says so; a watering whose title has no litres is counted apart ("1 watering with no litres in its title"). A note gives the last seven days' rain and evaporation and the rain forecast for the next seven, from the stored weather. This part needs a connection ("This week's waterings need a connection.").
+
+Litres are rounded to 0.1 below 10, to 1 below 100, to 5 below 1,000 and to 10 above. The rain part is rounded and the well part is what is left, so the two always add up to the total shown.
 
 ### Refresh, and how Today keeps itself up to date
 
@@ -405,6 +427,8 @@ Claude reads the photo with this plant's context: the profile's needs and its pe
 The photo and the diagnosis are saved in the journal as a problem photo: the photo is uploaded while Claude works, the server writes the diagnosis as soon as Claude has answered, and the app then adds the follow-up. A gallery photo keeps the day it was taken, and the diagnosis is dated and sorted by that day. The follow-up becomes a scout task, "Re-photograph OL-01: …", or "Scout OL-01 for …" when a pest leads at 50 % or more, counted from today. It shows on Today when due and in the morning notification, and the morning run never removes it. If the save fails, tap **Save again**: it writes nothing twice and does not call Claude again. A declined or failed call leaves no photo behind. When the treatment calls for a spray, the plant appears on Today's spraying line for up to 14 days from the photo's day, until a newer diagnosis says otherwise.
 
 **Mark treated** opens a field: type what you applied ("savon noir 2%, evening spray") and tap **Log it**. It is logged as a protect task done today, shown in the journal as "Treated: …"; left empty, the field logs the leading cause. One treatment per diagnosis per day ("Already logged today.").
+
+**Mix this spray**, under the treatment when it calls for a spray, opens the spray mix inside the diagnosis: your products, your sprayer sizes and the amount for the tank, from the label you copied (chapter 4). The treatment's own wording keeps Claude's suggested dilution; the mix shows the label's. A product can be added or edited from there too. **Hide the mix** closes it. The same button shows on a diagnosis made from Capture.
 
 **Derja words.** A diagnosis made since version 0.16.0 shows, after each key term, the word people say for it in Tunisian, in Arabic letters and in parentheses: the name of the pest or disease, the product, the action. The English stays as it is; the word is there for you to say aloud to the worker who will treat the tree or to the supplier. A term is marked once in each text, at its first mention. Where the term is already followed by parentheses, the word goes inside them, before a " · ".
 
@@ -722,6 +746,21 @@ Each tap saves at once, and the next morning run uses it; chapter 11 gives the r
 
 The next line is the morning run's record: "Last morning run: Tue 4 Nov, 06:41 · 3 tasks added, 2 waterings skipped after rain, 6 tasks tidied, 3 notifications to 1 phone" ("no phone has reminders on" when no phone is turned on; "the weather could not be fetched" when that step failed), or "Last morning run failed on …: …" with the error. Before 07:15 a day with no run yet reads "No run yet today." with the last run; after 07:15 it warns "No morning run recorded today (expected by 07:00)."; a run under way reads "started at 06:41, still running", and one that began and never ended says so. The line reads the record a real run writes; a dry run (chapter 15) leaves none.
 
+### Water
+
+The figures the Water calculator works from (chapter 4):
+
+| Field | Starts at | Where it comes from |
+| --- | --- | --- |
+| **Well water salinity (dS/m)** | 3.08 | Your well analysis of July 2021 |
+| **Rainwater salinity (dS/m)** | 0.1 | The citrus guide's estimate, until you measure it |
+| **Most salt for sensitive plants** | 1.1 (2 rain : 1 well) | The citrus guide and the garden design |
+| **Most salt for moderate plants** | 1.6 (1 rain : 1 well) | The same |
+| **Most salt for tolerant plants** | empty: no limit, well water alone | |
+| **Extra on water with well water in it (%)** | 15 | The garden design's leaching fraction |
+
+Under each limit, the blend it gives with the well and rain figures as typed. Decimals take a dot or a comma; here 3.085 is read as a decimal, which is the same figure in dS/m as 3,085 µS/cm. Without a connection the card shows the figures kept on the phone, which cannot be changed until the app is connected again ("No connection: these are the figures kept on this phone."). **Save** checks the figures first and names the first one out of bounds: the well from 0.1 to 20, the rain from 0 to 5 and below the well, a limit from 0.1 to 20 or empty for no limit, the extra from 0 to 50. Once saved, "Saved." shows and the phone keeps the figures for the calculator. **Back to the starting values** puts the table's values back in the fields; tap **Save** to keep them.
+
 ### Language
 
 **English** or **Français**, for this phone; the app reloads. Some text keeps its language:
@@ -874,6 +913,7 @@ The app itself is stored on the phone, so it opens and moves between screens wit
 - the photos the phone has already shown or taken, about 500, stay on it, so on a weak signal they show at once; without one they show only on a page already open when the signal went, and the others show a sprout;
 - the app keeps no map tiles, so a map opened offline is blank;
 - the language switch works offline; the server learns of it at the next open with a connection;
+- the calculators keep your products, sprayer sizes and water figures from the last read or save, so the spray mix and the rain-and-well blend work offline; adding or changing a product or a size, saving the water figures and this week's waterings need a connection (chapter 4);
 - a kind's list on a Today already shown can still be shared: WhatsApp or SMS sends it when the signal returns.
 
 When the signal is back, tap **Retry** or move to another screen; Today's saved actions go out by themselves.
@@ -908,6 +948,13 @@ Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part 
 | "Sign-in failed: Invalid login credentials" | The email or the password is wrong. | Type them again. |
 | "Signed out. Sign in again." | The server no longer accepts the sign-in, or, offline, the phone could not renew it. | Sign in again, or retry once there is signal. |
 | "Network error. Check the connection and try again." | A Claude call got no complete answer, or a list could not be read or a change could not be sent, usually for lack of a connection: Save plant, the diagnosis photo, Today's list, Settings, a species page, the sign-in; or Refresh, or Turn on or off, waited 30 seconds without an answer. | Find signal and try again; **Save plant** and **Save again** write into the same plant and photo. A new profile, a question, a check and a diagnosis are looked for by themselves, and a Refresh may have finished on the server anyway. Where there is no **Retry**, as in Settings or on a species page, leave the screen and open it again. |
+| "No connection: your products as this phone last saw them. Adding or changing one needs a connection." | The calculators could not read your products, or the phone has no sign-in yet; the spray mix uses the copy on the phone. | Mix as usual. Tap **Retry** once there is signal to add or change a product. |
+| "Your products could not be saved: …" | A product or a sprayer size could not be saved; the form stays open with what you typed. | Find signal and tap **Save** again. With "permission denied" or "row-level security", see the rows above on the owner and the grants. |
+| "Give the product its name.", "Type the rate printed on the label.", "The top of the range must be at least the rate.", "Type the litres of water per hectare the label gives.", "A percentage cannot be above 100." | The product form names the first figure it cannot use; nothing is saved. | Correct that field from the label and tap **Save**. |
+| "A dot or comma before three figures reads as a thousand or as a decimal. …" | A rate, its range, the water per hectare, the tank or the litres to blend was typed as 1.000 or 2,500, which labels use both ways; the form saves nothing and the calculators give no amount. | Type a thousand as 1000 or 1 000, and a decimal with fewer figures after the point, such as 2.5. |
+| "This week's waterings need a connection." or "This week's waterings could not be read: …" | The Water tab could not read the week's waterings. The blend card above still works. | Tap **Retry** once there is signal. |
+| "The well's salinity must be between 0.1 and 20 dS/m." and the other lines of the Water card | A water figure is out of bounds; nothing is saved. | Correct the field it names and tap **Save**. |
+| "The water numbers could not be saved: …" | The Water card's save failed. | Find signal and tap **Save** again. |
 | "The derja words could not be read. They will show when the connection is back." | A profile's words could not be read, for lack of a connection. The button is hidden so a list is not paid for twice. | Nothing; the card reads again when the signal returns. |
 | "Your own words could not be read; showing Claude's" | On a diagnosis, your corrections could not be read. | Nothing; reopen the diagnosis once there is signal. |
 | "The words could not be fetched: …" | Get derja words or Refresh words did not complete. If the server finished, the list is found when you open the species again. | Open the species again; tap the button only if the list is still missing. |
@@ -1172,5 +1219,6 @@ npm run dev
 - Only the newest planting check of a species can be opened again.
 - No screen lists every plant's tasks beyond the coming week: a plant's Calendar tab shows its next twelve, and **Export tasks** holds them all.
 - The rain is Open-Meteo's model, not a gauge, and one forecast serves both sites.
+- The calculators hold no dose and no product of their own, and record nothing. The week's litres are the care calendar's, not raised for a heat wave (rain already skips waterings at the morning run); the salt figures are the ones on the Water card, not a measurement, and an undated tree counts as mature, with a mature tree's litres.
 - Today reads up to 1,000 tasks for its week.
 - The backup holds no photo files: a lost project loses its images, and a restore brings back the photos' records without them. A backup is taken and shared by hand from Settings; the app makes none by itself. It is put back only from a computer (chapter 15), and the script refuses a project whose species, plants, photos, tasks, questions or planting checks hold a row the file does not; it never changes a row already there.

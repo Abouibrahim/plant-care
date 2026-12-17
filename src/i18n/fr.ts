@@ -5,6 +5,11 @@ import type { Strings } from "./en.js";
 
 /** A decimal written the French way: 2.5 → "2,5". */
 const frNumber = (n: number) => String(n).replace(".", ",");
+/** A number as the calculators show it (Phase 22): 1 200 and 1,5. */
+const calcNum = (n: number) => n.toLocaleString("fr", { maximumFractionDigits: 2 });
+const UNIT_TEXT = { ml: "mL", l: "L", g: "g", kg: "kg" };
+const THOUSANDS =
+  "Un point ou une virgule avant trois chiffres se lit comme un millier ou comme une décimale. Tapez mille ainsi : 1000, et une décimale avec moins de chiffres après la virgule, par exemple 1,5.";
 
 export const fr: Strings = {
   app: {
@@ -453,6 +458,130 @@ export const fr: Strings = {
     },
   },
 
+  /** Les calculateurs (0.22.0) : la dose de l'étiquette d'un produit ramenée au pulvérisateur, et les litres partagés entre pluie et puits à cause du sel. */
+  calc: {
+    title: "Calculateurs",
+    open: "Calculateurs",
+    tabsLabel: "Calculateur",
+    tabSpray: "Bouillie",
+    tabWater: "Eau",
+    num: (n) => calcNum(n),
+    field: (n) => n.toLocaleString("fr", { maximumFractionDigits: 2, useGrouping: false }),
+    litres: (n) => `${calcNum(n)} L`,
+
+    mixSpray: "Préparer une bouillie",
+    mixThis: "Préparer cette bouillie",
+    hideMix: "Masquer la bouillie",
+    product: "Produit",
+    chooseProduct: "Choisissez un de vos produits.",
+    tank: "Eau dans la cuve",
+    tankLitres: "Litres dans la cuve",
+    saveSize: "Garder cette taille",
+    removeSize: (litres) => `Retirer ${calcNum(litres)} L`,
+    noTank: "Tapez les litres dans la cuve, ou choisissez une de vos tailles.",
+    thousands: THOUSANDS,
+    amount: (value, unit) => `${calcNum(value)} ${UNIT_TEXT[unit]}`,
+    range: (min, max, unit) => `${min === max ? calcNum(min) : `${calcNum(min)}–${calcNum(max)}`} ${UNIT_TEXT[unit]}`,
+    inWater: (litres) => `dans ${calcNum(litres)} L d'eau de pluie`,
+    label: (p) => {
+      const rate = p.rate_max === null ? calcNum(p.rate) : `${calcNum(p.rate)}–${calcNum(p.rate_max)}`;
+      if (p.basis === "percent") return `Étiquette : ${rate} %`;
+      if (p.basis === "per_ha") return `Étiquette : ${rate} ${UNIT_TEXT[p.unit]} par hectare, dans ${calcNum(p.water_per_ha ?? 0)} L d'eau`;
+      return `Étiquette : ${rate} ${UNIT_TEXT[p.unit]} ${p.basis === "per_l" ? "par litre" : "pour 100 L"}`;
+    },
+    rainNote: "Eau de pluie, pas celle du puits : ses chlorures brûlent les feuilles mouillées.",
+    products: "Vos produits",
+    addProduct: "Ajouter un produit",
+    editProduct: (name) => `Modifier ${name}`,
+    emptyShelf: "Recopiez votre premier produit depuis son étiquette : l'application ne propose jamais de dose.",
+    shelfFull: (max) => `${max} produits au plus : supprimez-en un pour en ajouter un autre.`,
+    sprayers: "Vos pulvérisateurs",
+    noSprayers: "Aucune taille gardée : tapez les litres de votre pulvérisateur, puis Garder cette taille.",
+    offline: "Pas de connexion : vos produits tels que ce téléphone les a vus en dernier. Il faut une connexion pour en ajouter ou en modifier un.",
+    readFailed: "Vos produits n'ont pas pu être lus",
+    saveFailed: "Vos produits n'ont pas pu être enregistrés",
+
+    form: {
+      titleNew: "Nouveau produit",
+      titleEdit: "Modifier le produit",
+      name: "Nom, comme sur l'étiquette",
+      rate: "Dose sur l'étiquette",
+      rateTo: "Jusqu'à, pour une fourchette",
+      unit: "Unité",
+      units: { ml: "mL", l: "L", g: "g", kg: "kg" },
+      basis: "Pour",
+      bases: { per_l: "par litre", per_100l: "pour 100 L", per_ha: "par hectare", percent: "%" },
+      percentHint: "1 % fait 10 mL ou 10 g dans un litre d'eau.",
+      water: "Litres d'eau par hectare, selon l'étiquette",
+      note: "Les précautions de l'étiquette",
+      notePlaceholder: "p. ex. pas au-dessus de 30 °C, pas sur les fleurs ouvertes, 3 jours avant la cueillette",
+      deleteConfirm: (name) => `Supprimer ${name} de vos produits ?`,
+      problems: {
+        name: "Donnez le nom du produit.",
+        rate: "Tapez la dose imprimée sur l'étiquette.",
+        range: "Le haut de la fourchette doit être au moins égal à la dose.",
+        water: "Tapez les litres d'eau par hectare indiqués sur l'étiquette.",
+        percent: "Un pourcentage ne peut pas dépasser 100.",
+        thousands: THOUSANDS,
+      },
+    },
+
+    blendTitle: "Eau de pluie et eau du puits",
+    blendLitres: "Litres à donner",
+    blendFor: "Tolérance au sel des plantes",
+    blendResult: (rain, well) => `${calcNum(rain)} L de pluie + ${calcNum(well)} L de puits`,
+    ratio: (rain, well) => `${rain} pluie : ${well} puits`,
+    rainPct: (pct) => `${pct} % de pluie`,
+    rainOnly: "pluie seule",
+    wellOnly: "eau du puits seule",
+    about: (ec) => `environ ${calcNum(ec)} dS/m`,
+    blendEmpty: "Tapez les litres à donner.",
+    weekTitle: "Les arrosages de la semaine",
+    weekSub: (until) => `Les arrosages dus jusqu'au ${until}, y compris ceux en retard, avec les litres qu'affiche Aujourd'hui.`,
+    weekTotal: (total, rain, well) => `${calcNum(total)} L : ${calcNum(rain)} L de pluie + ${calcNum(well)} L de puits`,
+    weekExtra: (pct) => `Dont ${calcNum(pct)} % de plus sur l'eau qui contient de l'eau du puits, pour chasser le sel sous les racines.`,
+    showPlants: "Voir chaque plante",
+    hidePlants: "Masquer les plantes",
+    plantLine: (tag, quantity, waterings, litres, blend) =>
+      `${tag}${quantity > 1 ? ` ×${quantity}` : ""} · ${waterings === 1 ? "1 arrosage" : `${waterings} arrosages`} · ${calcNum(litres)} L · ${blend}`,
+    unknownSalt: "tolérance au sel inconnue : comptée comme sensible",
+    unmeasured: (n) => (n === 1 ? "1 arrosage sans litres dans son titre" : `${n} arrosages sans litres dans leur titre`),
+    noWaterings: "Aucun arrosage dû cette semaine.",
+    weather: (past, et0, forecast) =>
+      `7 derniers jours : ${calcNum(past)} mm de pluie${et0 === null ? "" : `, évaporation ${calcNum(et0)} mm par jour`}. 7 prochains jours : ${calcNum(forecast)} mm prévus.`,
+    weekFailed: "Les arrosages de la semaine n'ont pas pu être lus",
+    weekOffline: "Les arrosages de la semaine demandent une connexion.",
+    settingsLine: (well, rain) => `Puits ${calcNum(well)} dS/m, pluie ${calcNum(rain)} dS/m`,
+    settingsLink: "Réglages → Eau",
+
+    settings: {
+      title: "Eau",
+      intro: "Le sel de vos deux eaux, le maximum que supporte chaque groupe de plantes, et le supplément qui chasse le sel sous les racines. Le calculateur Eau partage les litres entre pluie et puits avec ces valeurs.",
+      offline: "Pas de connexion : voici les chiffres gardés sur ce téléphone. Vous pourrez les changer quand l'application sera de nouveau connectée.",
+      well: "Salinité de l'eau du puits (dS/m)",
+      rain: "Salinité de l'eau de pluie (dS/m)",
+      limits: {
+        sensitive: "Sel maximal pour les plantes sensibles (dS/m)",
+        moderate: "Sel maximal pour les plantes modérément tolérantes (dS/m)",
+        tolerant: "Sel maximal pour les plantes tolérantes (dS/m)",
+      },
+      noLimit: "Sans limite",
+      extra: "Supplément sur l'eau qui contient de l'eau du puits (%)",
+      defaults: "Revenir aux valeurs de départ",
+      saved: "Enregistré.",
+      readFailed: "Les valeurs de l'eau n'ont pas pu être lues",
+      saveFailed: "Les valeurs de l'eau n'ont pas pu être enregistrées",
+      sources:
+        "Valeurs de départ : votre analyse du puits de juillet 2021 (3,08 dS/m), l'estimation du guide des agrumes pour l'eau de pluie (0,1) et ses limites (2 pluie : 1 puits pour les plantes sensibles, 1 : 1 pour les modérément tolérantes), et les 15 % de supplément du plan du jardin.",
+      problems: {
+        well: "La salinité du puits doit être entre 0,1 et 20 dS/m.",
+        rain: "La salinité de la pluie doit être entre 0 et 5 dS/m, et inférieure à celle du puits.",
+        limit: "Une limite doit être entre 0,1 et 20 dS/m, ou vide pour aucune limite.",
+        extra: "Le supplément doit être entre 0 et 50 %.",
+      },
+    },
+  },
+
   /** Vérifier avant de planter : une espèce pesée contre les sites et ce qui y pousse déjà. */
   check: {
     title: "Vérifier avant de planter",
@@ -850,9 +979,9 @@ export const fr: Strings = {
     version: "Version",
     installTitle: "Installer sur le téléphone",
     installBody: "Ouvrez cette page dans Chrome, puis menu → Ajouter à l'écran d'accueil.",
-    phaseTitle: "Phase 21",
+    phaseTitle: "Phase 22",
     phaseBody:
-      "Photographier, identifier, fiche espèce, calendrier des tâches avec l'écran Aujourd'hui, rappels push, diagnostic des photos de problème, interface en français, exports CSV, zones par site, modification à la main du calendrier et des ravageurs, questions à Claude sur une plante, vérification avant de planter, la météo, la carte des plantes et les étiquettes QR des arbres, les tables fermées à tout compte sauf celui du propriétaire, les vignettes des photos gardées sur le téléphone, les arrosages d'un site faits en un geste, une note sur Fait, le journal des soins faits à la main, les arrosages et les fenêtres partagées d'une zone sur une seule carte et une seule ligne du rappel du matin, le travail d'Aujourd'hui par type de tâche avec une liste à partager, Aujourd'hui sans connexion avec Fait et Passer gardés sur le téléphone jusqu'à son retour, une question, une vérification ou un diagnostic dont la réponse s'est perdue retrouvés au lieu d'être payés deux fois, le passage du matin enregistré, ce que coûtent les appels à Claude ce mois-ci, les notifications dans la langue choisie ici, les mots de l'application pour chaque erreur, un passage du matin plus léger et les fonctions à côté de la base de données, le mot en derja à côté de chaque terme clé d'un diagnostic, à dire à un ouvrier ou à un fournisseur, avec vos corrections retenues, les mêmes mots dans les onglets Besoins, Calendrier, Santé et Guilde d'une plante et sur la fiche de l'espèce, obtenus pour une espèce à votre demande, un seul mot par terme partout, le mot à côté des plantes, ravageurs, produits et outils que nomme une tâche, même sans connexion, une sauvegarde complète en un seul fichier, les zones et les espèces pour retrouver les plantes, plusieurs plantes changées de zone en une fois, les conditions de traitement chaque jour sur Aujourd'hui : bon, moyen ou mauvais maintenant, pourquoi, et le prochain bon créneau, et maintenant le diagnostic depuis Photographier sans ouvrir la plante : les plantes proches de l'endroit de la photo, une recherche, ou une plante sans fiche que Claude nomme aussi.",
+      "Photographier, identifier, fiche espèce, calendrier des tâches avec l'écran Aujourd'hui, rappels push, diagnostic des photos de problème, interface en français, exports CSV, zones par site, modification à la main du calendrier et des ravageurs, questions à Claude sur une plante, vérification avant de planter, la météo, la carte des plantes et les étiquettes QR des arbres, les tables fermées à tout compte sauf celui du propriétaire, les vignettes des photos gardées sur le téléphone, les arrosages d'un site faits en un geste, une note sur Fait, le journal des soins faits à la main, les arrosages et les fenêtres partagées d'une zone sur une seule carte et une seule ligne du rappel du matin, le travail d'Aujourd'hui par type de tâche avec une liste à partager, Aujourd'hui sans connexion avec Fait et Passer gardés sur le téléphone jusqu'à son retour, une question, une vérification ou un diagnostic dont la réponse s'est perdue retrouvés au lieu d'être payés deux fois, le passage du matin enregistré, ce que coûtent les appels à Claude ce mois-ci, les notifications dans la langue choisie ici, les mots de l'application pour chaque erreur, un passage du matin plus léger et les fonctions à côté de la base de données, le mot en derja à côté de chaque terme clé d'un diagnostic, à dire à un ouvrier ou à un fournisseur, avec vos corrections retenues, les mêmes mots dans les onglets Besoins, Calendrier, Santé et Guilde d'une plante et sur la fiche de l'espèce, obtenus pour une espèce à votre demande, un seul mot par terme partout, le mot à côté des plantes, ravageurs, produits et outils que nomme une tâche, même sans connexion, une sauvegarde complète en un seul fichier, les zones et les espèces pour retrouver les plantes, plusieurs plantes changées de zone en une fois, les conditions de traitement chaque jour sur Aujourd'hui : bon, moyen ou mauvais maintenant, pourquoi, et le prochain bon créneau, le diagnostic depuis Photographier sans ouvrir la plante : les plantes proches de l'endroit de la photo, une recherche, ou une plante sans fiche que Claude nomme aussi, et maintenant les calculateurs : la dose pour votre pulvérisateur à partir de celle de l'étiquette d'un produit, dans l'eau de pluie, et les litres partagés entre pluie et puits à cause du sel, avec les arrosages de la semaine par site.",
     reminders: {
       title: "Rappels",
       body: "Chaque matin à 6 h, une notification par site avec les tâches du jour, celles en retard et les fenêtres qui s'ouvrent bientôt, et une notification météo quand une alerte ou un arrosage passé après la pluie le justifie.",

@@ -10,6 +10,8 @@ import { WRITE_TIMEOUT_MS } from "./offline";
 import { parseDailyRecord, parseDailyStart } from "./record";
 import { parseLedger } from "./usage";
 import { sprayHoursFrom, weatherSettings, type SprayTreatment } from "./weather";
+import { sprayShelf } from "./sprayMix";
+import { waterSettings } from "./waterBlend";
 import { t, type Lang } from "../i18n";
 import type { AppWord, Correction, DerjaKind, SpeciesWords } from "../types";
 import {
@@ -36,7 +38,12 @@ import {
   type PlantWithSpecies,
   type Question,
   SPRAY_HOURS_KEY,
+  SPRAY_SHELF_KEY,
+  WATER_KEY,
   type Site,
+  type SprayShelf,
+  type WaterSettings,
+  type WateringRow,
   type Species,
   type SpeciesProfile,
   type SprayHours,
@@ -1194,6 +1201,46 @@ export async function saveWeatherSettings(next: WeatherSettings): Promise<Weathe
   const clean = weatherSettings(next);
   await setSetting(WEATHER_KEY, clean);
   return clean;
+}
+
+// ---- the calculators (Phase 22) ------------------------------------------------
+// Two settings rows the app reads and writes itself under the owner-only policies: the grower's
+// products and sprayer sizes, and the water numbers. Both are cleaned on the way in and out.
+
+/** The grower's products and sprayer sizes; an empty shelf without the row. */
+export async function loadSprayShelf(signal?: AbortSignal): Promise<SprayShelf> {
+  return sprayShelf(await getSetting<unknown>(SPRAY_SHELF_KEY, signal));
+}
+
+export async function saveSprayShelf(next: SprayShelf, signal?: AbortSignal): Promise<SprayShelf> {
+  const clean = sprayShelf(next);
+  await setSetting(SPRAY_SHELF_KEY, clean, signal);
+  return clean;
+}
+
+/** The water numbers; the starting values without the row. */
+export async function loadWaterSettings(signal?: AbortSignal): Promise<WaterSettings> {
+  return waterSettings(await getSetting<unknown>(WATER_KEY, signal));
+}
+
+export async function saveWaterSettings(next: WaterSettings, signal?: AbortSignal): Promise<WaterSettings> {
+  const clean = waterSettings(next);
+  await setSetting(WATER_KEY, clean, signal);
+  return clean;
+}
+
+/** Pending waterings due on or before a day (YYYY-MM-DD), earliest first, each plant with its species' salt tolerance. */
+export async function listWeekWaterings(untilIso: string, signal?: AbortSignal): Promise<WateringRow[]> {
+  let q = supabase
+    .from("tasks")
+    .select("id, title, due_on, plant_id, plant:plants(id, tag, site, zone, quantity, species:species(id, salinity_tolerance))")
+    .eq("status", "pending")
+    .eq("type", "water")
+    .lte("due_on", untilIso)
+    .order("due_on", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (signal) q = q.abortSignal(signal);
+  return must(await q) as unknown as WateringRow[];
 }
 
 // ---- owner --------------------------------------------------------------------

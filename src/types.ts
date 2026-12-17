@@ -677,6 +677,75 @@ export interface WeatherResponse {
   point: WeatherPoint;
 }
 
+// ---- the calculators (Phase 22) -----------------------------------------------
+
+/** A species' salt-tolerance group, as its profile gives it. */
+export type SaltLevel = SpeciesProfile["salinity_tolerance"]["level"];
+export const SALT_LEVELS: SaltLevel[] = ["sensitive", "moderate", "tolerant"];
+
+/** What a label measures a product in. */
+export type ProductUnit = "ml" | "l" | "g" | "kg";
+/** What a label's rate is given against: a litre of water, 100 L, a hectare, or a percentage of the water. */
+export type RateBasis = "per_l" | "per_100l" | "per_ha" | "percent";
+
+/** One of the grower's spray products, its rate copied from the label: the app never suggests a dose. */
+export interface SprayProduct {
+  id: string;
+  /** As printed on the label. */
+  name: string;
+  unit: ProductUnit;
+  basis: RateBasis;
+  /** The label's figure, or the low end of its range. */
+  rate: number;
+  /** The high end of the label's range; null for a single figure. */
+  rate_max: number | null;
+  /** The label's litres of water per hectare, for a rate per hectare only. */
+  water_per_ha: number | null;
+  /** The label's warnings, shown under every mix. */
+  note: string;
+}
+
+/** The value of the `spray:shelf` settings row: the products and the sprayer sizes, in litres. */
+export interface SprayShelf {
+  products: SprayProduct[];
+  tanks: number[];
+}
+
+export const SPRAY_SHELF_KEY = "spray:shelf";
+
+/** The value of the `water` settings row: the salinity of each water and the most salt each group should get, dS/m. */
+export interface WaterSettings {
+  well_ec: number;
+  rain_ec: number;
+  /** null: no limit, well water alone. */
+  limit: Record<SaltLevel, number | null>;
+  /** Extra water, %, on water with well water in it, to wash the salt below the roots. */
+  extra_pct: number;
+}
+
+export const WATER_KEY = "water";
+
+/** The starting values: the well from the July 2021 analysis, the blends of the citrus guide and the garden design. */
+export const DEFAULT_WATER_SETTINGS: WaterSettings = {
+  well_ec: 3.08,
+  rain_ec: 0.1,
+  limit: { sensitive: 1.1, moderate: 1.6, tolerant: null },
+  extra_pct: 15,
+};
+
+/** A pending watering as the Water tab reads it, its plant with the species' salt tolerance. */
+export interface WateringRow {
+  id: string;
+  title: string;
+  due_on: string;
+  plant_id: string;
+  plant:
+    | (Pick<Plant, "id" | "tag" | "site" | "zone" | "quantity"> & {
+        species?: { id: string; salinity_tolerance: { level?: unknown } | null } | null;
+      })
+    | null;
+}
+
 // ---- settings ---------------------------------------------------------------
 
 /** The value of the `zones` row of the settings table: the zone names of each site, in display order. */
