@@ -1,21 +1,21 @@
 // Today's weather card (Phase 8): today and the next three days at the sites, the rain of the last
-// two days, the alerts with what to do, the spray windows when a task or a recent treatment calls
-// for spraying (today's marked passed, now or ahead), and what the 06:00 rain skip closed. Read
+// two days, the alerts with what to do, the spraying line (always shown since 0.20.0, SprayBlock,
+// naming the plants when a task or a recent treatment calls for a spray), and what the 06:00 rain
+// skip closed. Read
 // from weather_days whenever Today reloads; when today's forecast is missing or more than six hours
 // old it asks /api/weather, at most once every half hour, and reads again. Hidden until the table
 // exists.
 import { useEffect, useState } from "react";
-import { CloudRain, CloudSun, Droplets, Snowflake, SprayCan, Sun, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
+import { CloudRain, CloudSun, Droplets, Snowflake, Sun, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
 import { Spinner } from "../../components/Spinner";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { addDays, toLocalDate } from "../../lib/dates";
-import { listRecentTreatments, listWeather, WeatherUnavailable } from "../../lib/db";
-import { keepWeather, recallWeather } from "../../lib/offline";
+import { listRecentTreatments, listWeather, loadSprayHours, WeatherUnavailable } from "../../lib/db";
+import { keepSprayHours, keepWeather, recallSprayHours, recallWeather } from "../../lib/offline";
 import {
   isFresh,
-  markWindows,
   rainBefore,
   RAIN_DAYS,
   SPRAY_DIAGNOSIS_DAYS,
@@ -25,7 +25,8 @@ import {
   type SprayTask,
   type SprayTreatment,
 } from "../../lib/weather";
-import type { WeatherDay } from "../../types";
+import type { SprayHours, WeatherDay } from "../../types";
+import { SprayBlock } from "./SprayBlock";
 
 /** Days after today shown in the row of small forecasts. */
 const NEXT_DAYS = 3;
@@ -68,6 +69,19 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
   const [days, setDays] = useState<WeatherDay[] | null>(null);
   const [updating, setUpdating] = useState(false);
   const [treatments, setTreatments] = useState<SprayTreatment[]>([]);
+  const [sprayHours, setSprayHours] = useState<SprayHours | null>(null);
+
+  /** The graded spray hours, read after each read of the rows; the kept copy without a session or a connection. */
+  async function readSprayHours(active: () => boolean): Promise<void> {
+    try {
+      const hours = await loadSprayHours();
+      if (!active()) return;
+      setSprayHours(hours);
+      if (hours) keepSprayHours(hours);
+    } catch {
+      if (active()) setSprayHours(recallSprayHours());
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -93,6 +107,7 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
       // under the anon key: the kept rows show instead, until the session is back.
       if (!session) {
         setDays(recallWeather() ?? []);
+        setSprayHours(recallSprayHours());
         return;
       }
       try {
@@ -101,6 +116,7 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
         setDays(rows);
         // Kept on the phone for the next open without a connection (Phase 14).
         keepWeather(rows);
+        await readSprayHours(() => active);
         setUpdating(false);
         const now = Date.now();
         if (isFresh(rows.find((d) => d.day === today), new Date(now)) || now - lastRefreshAt < REFRESH_EVERY_MS) return;
@@ -111,6 +127,7 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
           rows = await listWeather(from, to);
           if (active) setDays(rows);
           keepWeather(rows);
+          await readSprayHours(() => active);
         } catch {
           // The stored rows stay on screen; the 06:00 run will try again.
         } finally {
@@ -119,7 +136,10 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
       } catch (err) {
         // Without the table (before the Phase 8 SQL) the card stays hidden; on a failed read (no
         // connection) it shows the rows kept from the last read, or stays hidden when there are none.
-        if (active && !(err instanceof WeatherUnavailable)) setDays(recallWeather() ?? []);
+        if (active && !(err instanceof WeatherUnavailable)) {
+          setDays(recallWeather() ?? []);
+          setSprayHours(recallSprayHours());
+        }
       }
     }
     void load();
@@ -149,21 +169,9 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
   const next = days.filter((d) => d.day > today).slice(0, NEXT_DAYS);
   const alerts = upcomingAlerts(days, today, NEXT_DAYS);
   const when = (day: string) => (day === today ? t.weather.when.today : day === tomorrow ? t.weather.when.tomorrow : weekday(day));
-  // The spray line shows only when something calls for spraying, and names the plants.
+  // The spraying line always shows (0.20.0) and names the plants when something calls for a spray.
   const callers = sprayCallers(tasks, treatments, today);
-  const spray = callers.length > 0 ? [todayRow, days.find((d) => d.day === tomorrow)].filter((d): d is WeatherDay => d !== undefined) : [];
   const names = callers.slice(0, SPRAY_NAMES).join(", ") + (callers.length > SPRAY_NAMES ? ` ${t.weather.sprayMore(callers.length - SPRAY_NAMES)}` : "");
-  /** Today's windows with their state against the phone's hour; tomorrow's as they are. */
-  const windowsText = (d: WeatherDay): string => {
-    if (d.spray.length === 0) return t.weather.sprayNone;
-    if (d.day !== today) return d.spray.map((w) => t.weather.sprayWindow(w.from, w.to)).join(", ");
-    return markWindows(d.spray, hour)
-      .map((w) => {
-        const span = t.weather.sprayWindow(w.from, w.to);
-        return w.state === "passed" ? t.weather.sprayPassed(span) : w.state === "now" ? t.weather.sprayNow(span) : span;
-      })
-      .join(", ");
-  };
 
   return (
     <section className="card weather-card" aria-label={t.weather.title}>
@@ -186,6 +194,8 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
           </div>
         </div>
       )}
+
+      <SprayBlock days={days} hours={sprayHours} today={today} hour={hour} when={when} names={names} />
 
       {next.length > 0 && (
         <div className="weather-days">
@@ -218,19 +228,6 @@ export function WeatherCard({ today, hour, tasks, reloadKey }: Props) {
           </div>
         );
       })}
-
-      {spray.length > 0 && (
-        <div className="small" style={{ margin: "8px 0" }}>
-          <div className="row" style={{ gap: 6, alignItems: "center" }}>
-            <SprayCan size={16} aria-hidden />
-            <strong>{t.weather.sprayTitle}</strong>
-          </div>
-          <div className="muted">{t.weather.sprayFor(names)}</div>
-          {spray.map((d) => (
-            <div key={d.day}>{t.weather.sprayDay(when(d.day), windowsText(d))}</div>
-          ))}
-        </div>
-      )}
 
       {todayRow && todayRow.skipped > 0 && (
         <p className="small row" style={{ gap: 6, alignItems: "center", margin: "8px 0" }}>

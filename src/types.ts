@@ -567,6 +567,27 @@ export interface SprayWindow {
   to: string;
 }
 
+/** How one hour suits spraying savon noir, oils, kaolin or sulphur. */
+export type SprayGrade = "good" | "fair" | "poor";
+/** What keeps an hour from good: rain within six hours, wind, gusts, heat, or a missing figure. */
+export type SprayReason = "rain" | "wind" | "gust" | "heat" | "data";
+
+/** One graded hour, h:00 to (h+1):00; `value` is the figure behind `why` (mm, km/h or °C). */
+export interface SprayHour {
+  hour: number;
+  grade: SprayGrade;
+  why: SprayReason | null;
+  value: number | null;
+}
+
+/** The settings row SPRAY_HOURS_KEY: the graded hours of today and the next two days, by date, written at each fetch. */
+export interface SprayHours {
+  fetched_at: string;
+  days: Record<string, SprayHour[]>;
+}
+
+export const SPRAY_HOURS_KEY = "weather:spray_hours";
+
 /** A row of the weather_days table: one date at the sites from Open-Meteo's model, a past day's estimate or a forecast (no rain gauge). */
 export interface WeatherDay {
   /** YYYY-MM-DD, Tunis time. */
