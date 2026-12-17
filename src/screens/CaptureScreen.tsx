@@ -1,7 +1,9 @@
 // Capture: photo → identify → confirm (or type a name) → profile + record form → save.
 // One small state machine; every Claude call goes through api.ts, every row through db.ts.
+// Since 0.21.0 a switch at the top also offers Diagnose a problem, with no plant chosen first
+// (capture/DiagnoseFlow.tsx); the phone keeps the last choice, and ?mode= opens either.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardCheck } from "lucide-react";
 import { Banner } from "../components/Banner";
 import { LOW_CONFIDENCE } from "../components/ConfidenceBar";
@@ -24,6 +26,7 @@ import {
   type Site,
 } from "../types";
 import { CandidateCard } from "./capture/CandidateCard";
+import { DiagnoseFlow } from "./capture/DiagnoseFlow";
 import { PhotoButton } from "./capture/PhotoButton";
 import { ProfileStatus, type ProfileState } from "./capture/ProfileStatus";
 
@@ -64,6 +67,27 @@ function writeSite(site: Site) {
     localStorage.setItem(SITE_KEY, site);
   } catch {
     // private mode or storage blocked: the toggle still works for this visit
+  }
+}
+
+type CaptureMode = "identify" | "diagnose";
+const MODE_KEY = "plantcare.captureMode";
+
+/** The mode a link asks for (?mode=diagnose), else the one last chosen on this phone, else Identify. */
+function readMode(asked: string | null): CaptureMode {
+  if (asked === "identify" || asked === "diagnose") return asked;
+  try {
+    return localStorage.getItem(MODE_KEY) === "diagnose" ? "diagnose" : "identify";
+  } catch {
+    return "identify";
+  }
+}
+
+function writeMode(mode: CaptureMode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // storage blocked: the switch still works for this visit
   }
 }
 
@@ -117,6 +141,8 @@ function Previews({ images, compact }: { images: PreparedImage[]; compact: boole
 
 export function CaptureScreen() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<CaptureMode>(() => readMode(params.get("mode")));
   const [site, setSite] = useState<Site>(readSite);
   const [phase, setPhase] = useState<Phase>("idle");
   const [images, setImages] = useState<PreparedImage[]>([]);
@@ -184,6 +210,11 @@ export function CaptureScreen() {
   function changeSite(s: Site) {
     setSite(s);
     writeSite(s);
+  }
+
+  function changeMode(m: CaptureMode) {
+    setMode(m);
+    writeMode(m);
   }
 
   function revokeAll() {
@@ -451,11 +482,35 @@ export function CaptureScreen() {
     <p className="small muted">{t.capture.usage(response.input_tokens, response.output_tokens)}</p>
   ) : null;
 
+  // Shown until a photo is taken, so a switch never drops work under way.
+  const modeSwitch = (
+    <div className="segmented" role="radiogroup" aria-label={t.capture.modeLabel} style={{ marginBottom: 12 }}>
+      {(["identify", "diagnose"] as const).map((m) => (
+        <button type="button" key={m} role="radio" aria-checked={mode === m} className={mode === m ? "active" : ""} onClick={() => changeMode(m)}>
+          {m === "identify" ? t.capture.modeIdentify : t.capture.modeDiagnose}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === "diagnose") {
+    return (
+      <div className="screen">
+        <div className="screen-header">
+          <h1>{t.capture.title}</h1>
+        </div>
+        <DiagnoseFlow modeSwitch={modeSwitch} site={site} />
+      </div>
+    );
+  }
+
   return (
     <div className="screen">
       <div className="screen-header">
         <h1>{t.capture.title}</h1>
       </div>
+
+      {phase === "idle" && images.length === 0 && modeSwitch}
 
       {!inForm && (
         <div className="field" style={{ marginBottom: 12 }}>

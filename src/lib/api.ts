@@ -2,7 +2,8 @@
 // reply is lost on the way is not a failed call: the routes store their row before they reply (Phase
 // 14, and /api/profile since 0.8.2), so the app looks for the stored row instead of paying twice.
 import { supabase } from "./supabase";
-import { getCheck, getPhoto, getQuestion, getSpeciesWords, notifyTasksChanged } from "./db";
+import { getCheck, getPhoto, getQuestion, getSetting, getSpeciesWords, notifyTasksChanged } from "./db";
+import { looseFromRow } from "./diagnoseAnywhere";
 import { problemResult } from "./diagnosis";
 import { ApiError, isNetworkFailure, LostReplyError } from "./errors";
 import {
@@ -19,6 +20,9 @@ import {
   type ExpandResponse,
   type IdentifyRequest,
   type IdentifyResponse,
+  LOOSE_DIAGNOSIS_KEY,
+  type LooseDiagnoseRequest,
+  type LooseDiagnoseResponse,
   type ProfileApiResponse,
   type ProfileRequest,
   type PushSubscribeResponse,
@@ -184,6 +188,17 @@ export const api = {
       opts,
     );
   },
+  /**
+   * A problem photo on a plant with no record (0.21.0): Claude names the plant and diagnoses it. The
+   * route keeps the answer in a settings row with the time the app asked, so a lost reply is found
+   * there, taken only when it carries this request's time.
+   */
+  diagnoseLoose: (req: LooseDiagnoseRequest, opts?: RecoverOptions) =>
+    withRecovery<LooseDiagnoseResponse>(
+      () => callApi<LooseDiagnoseResponse>("diagnose", req),
+      () => getSetting<unknown>(LOOSE_DIAGNOSIS_KEY, lookupBound()).then((raw) => looseFromRow(raw, req.asked_at)),
+      opts,
+    ),
   /** A free question about one plant, with the earlier exchanges; with the row's id, the route stores the answer and a lost reply is found again. */
   ask: (req: AskRequest, opts?: RecoverOptions) => {
     const rowId = req.id;

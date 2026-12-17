@@ -1757,6 +1757,47 @@ button.card.tappable {
   background: var(--surface);
 }
 
+/* ---- diagnose from Capture (0.21.0) ----------------------------------------- */
+
+.pick-group + .pick-group {
+  margin-top: 12px;
+}
+.pick-group h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+button.pick-row {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 400;
+  text-align: left;
+}
+button.pick-row.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.pick-title {
+  display: block;
+  font-weight: 600;
+}
+.pick-sub {
+  display: block;
+}
+.pick-metres {
+  flex-shrink: 0;
+}
+.pick-note {
+  margin-bottom: 6px;
+}
+
 /* ---- ask -------------------------------------------------------------------- */
 
 .action-grid > .span-2 {

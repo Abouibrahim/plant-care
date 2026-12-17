@@ -1,6 +1,6 @@
 # Plant Care user guide
 
-For version 0.20.0, as of 16 December 2026.
+For version 0.21.0, as of 16 December 2026.
 
 Plant Care is a phone app for one grower and two sites in Cap Bon: the walled backyard at home and the farm at borgdanet, Menzel Bouzelfa. You photograph a plant and Claude names it and writes a care profile for these sites. The app turns that profile into dated tasks, a morning notification and a daily round on the Today screen. Chapters 1 to 14 cover using the app, chapter 15 covers setup and administration for the owner, and chapter 16 lists what the app does not do.
 
@@ -32,7 +32,7 @@ In this guide, **bold** words are things you tap, named as the English screens n
 - **Identification.** Capture sends a photo to Claude, which names up to three candidates. Each comes with its confidence, the visible evidence and the names in English, French and Tunisian Arabic.
 - **Species profiles.** Claude writes one profile per species for Cap Bon: site fit, water, sun and heat, salinity, frost and chill, a care calendar, pests and diseases, companions, uses and toxicity. You confirm it and can correct any part by hand, and your edits survive a rewrite.
 - **Tasks from the calendar.** The care calendar becomes dated tasks 90 days ahead, matched to each plant's age. Waterings come every few days with their litres. Pruning, feeding, mulching, harvest, scouting, propagation and protection come as windows that stay open over their months.
-- **Health.** Diagnose sends a photo of a problem with your note. Claude answers with likely causes, checks to do on site, an organic treatment, prevention, an urgency and a date for a follow-up photo, which becomes a reminder. Treatments are logged from the diagnosis. Each key term carries the word said in Tunisian (derja), in Arabic letters, for you to say to a worker or a supplier; you correct a word once and the app keeps yours. The same words show on a plant's Needs, Calendar, Health and Guild tabs and on the species page.
+- **Health.** Diagnose sends a photo of a problem with your note. Claude answers with likely causes, checks to do on site, an organic treatment, prevention, an urgency and a date for a follow-up photo, which becomes a reminder. It starts from a plant's page, or straight from Capture, which offers the plants near where the photo was taken; for a plant with no record, Claude names the plant too, and the result is kept only if you save it to one of your plants. Treatments are logged from the diagnosis. Each key term carries the word said in Tunisian (derja), in Arabic letters, for you to say to a worker or a supplier; you correct a word once and the app keeps yours. The same words show on a plant's Needs, Calendar, Health and Guild tabs and on the species page.
 - **Questions.** Ask Claude holds a conversation about one plant, drawing on its profile, tasks, diagnoses, zone neighbours and the weather. Each answer is kept in the plant's journal.
 - **Check before planting.** Before you buy a plant, Claude weighs it against the saline well, the lime soil, the climate, the animals, the space and the pests. It gives a verdict, where and when to plant, what to look for at the nursery and better choices.
 - **Weather.** The local forecast (Open-Meteo) shows on Today, with alerts for heat, sirocco, frost, gales and heavy rain. The morning run skips waterings after rain, and Today shows every day whether now is a good, fair or poor hour to spray, and the next good window.
@@ -274,11 +274,11 @@ The saved actions belong to the phone: a Sign out keeps them, and they go out af
 
 ## 5. Adding a plant with Capture
 
-Capture needs a connection, since the photo goes to Claude on the server. It always adds a new record: for a tree already in the app, open its page and use **Add a journal photo** or **Diagnose** instead. Capturing it again gives it a second record with its own tasks, counted twice on Today and in the notifications; if that happens, delete the newer one.
+Capture needs a connection, since the photo goes to Claude on the server. A switch at the top chooses what it is for: **Identify a plant**, this chapter, or **Diagnose a problem**, for a plant you already have or one with no record (chapter 6, "Diagnose from Capture"). The phone remembers the choice. Identify a plant always adds a new record: for a tree already in the app, use **Diagnose a problem**, or open its page and use **Add a journal photo** or **Diagnose**. Capturing it again gives it a second record with its own tasks, counted twice on Today and in the notifications; if that happens, delete the newer one.
 
 ### Photograph and identify
 
-1. Tap the camera button in the middle of the tab bar.
+1. Tap the camera button in the middle of the tab bar, and **Identify a plant** at the top if Diagnose a problem is chosen.
 2. Under "Where is this plant?", tap **Backyard** or **Farm**. The phone remembers the choice; it is Farm the first time.
 3. Tap **Take a photo**, or **Choose from gallery** for a photo already on the phone. A gallery photo keeps its own date and position.
 4. "Preparing the photo…": the phone reads the position and date stored in the photo, turns it upright, and shrinks it to 1,280 px with a 320 px copy for lists. The full-size original is never uploaded.
@@ -416,6 +416,29 @@ Below the treatment, the **Derja words** card lists the terms with their words. 
 - **Use Claude's word** drops your correction, and Claude's word shows again.
 
 **Which word shows.** For any term the app takes, in this order: your own word; else the first word Claude ever gave for that term, anywhere in the app; else the word Claude gave on this page. So a term carries one word on every diagnosis and every species, and a diagnosis you already had may change a word to the one Claude gave first elsewhere, until you correct it. A word you typed is never taken for Claude's.
+
+### Diagnose from Capture
+
+For a problem met on a walk, Capture diagnoses it without opening the plant first.
+
+1. Tap the camera button, then **Diagnose a problem** at the top. The phone remembers the choice; **Identify a plant** switches back.
+2. Tap **Take a photo** or **Choose from gallery**, as above. One photo is sent; **Another photo** takes it again.
+3. Optionally fill **What you see**.
+4. Under "Which plant is this?", choose the plant:
+   - "Near where the photo was taken": up to three of your placed plants within 30 m of the photo's position, nearest first, with their distance. A photo just taken that carries no position uses the phone's, "Near where you stand", within 30 m or the reading's precision when that is wider. A gallery photo without a position shows **Find plants near me**, which reads the phone's position: tap it only when you stand by the plant. "Your location is only approximate" means the phone shares a rough position, so search instead.
+   - The search box finds any of your plants by tag, name or zone, as on the Plants list, and shows the first 8.
+   - **Not one of my plants**: a neighbour's tree, a plant in a new bed, any plant with no record. "Where is it?" then offers **Backyard**, **Farm** and **Elsewhere**. It starts on the site of your nearest placed plant when the photo was taken within 300 m of it, on Elsewhere further away, and on the site last chosen on Capture when there is no position.
+5. Tap **Diagnose OL-01**, or **Diagnose** for a plant with no record.
+
+**One of your plants.** The plant's own Diagnose sheet opens and sends at once. Everything is as in "Diagnose a problem" above: the plant's profile, history and weather, the save to its journal and the follow-up reminder. Closing the sheet opens the plant's Health tab. If Claude declined or the call failed, closing goes back to Capture with the photo, the note and the choice kept, to send again or choose another plant.
+
+**Not one of my plants.** Claude first names the plant from the photo, then diagnoses it with the date, the place and the weather, but with no profile and no history. A close-up of the damage alone rarely allows a sure name: a note that names the plant, such as "lemon tree", helps, and Claude takes it unless the photo clearly shows another plant. The result opens with "The plant": "Probably Lemon · Citrus limon" with a confidence bar, or "Claude could not name the plant from this photo."; the diagnosis follows as above, at the same cost. Away from both sites, Claude is told that the farm's soil, well water and pests may not apply.
+
+Nothing is kept unless you choose to:
+
+- **Save to a plant** lists your plants of the species Claude named, nearest first, then your other plants near the photo, and the search. Pick one and tap **Save to LEM-01**: the photo and the diagnosis go to that plant's journal as a problem photo, with the follow-up reminder counted from today, and its Health tab opens. If the save fails, **Save again** writes nothing twice. Claude's name for the plant is kept with the diagnosis.
+- **Share** opens the phone's share sheet with the diagnosis as text: the plant, the summary, the causes, the checks, the treatment and the prevention. Where there is no share sheet the text is copied ("Copied.").
+- **Start over**, or leaving Capture, drops it. The server keeps the latest such diagnosis in one settings row, only so that a reply lost on a weak signal is found again rather than paid twice; the app shows it nowhere, and the next one replaces it.
 
 ### Derja words on the profile
 
@@ -865,7 +888,7 @@ Every call runs on Claude Fable 5.1. When Fable declines, Anthropic's fallback m
 | --- | --- | --- |
 | Identification | Each photo sent from Capture, each Retry and each second photo | 5 cents |
 | New species profile | A species new to the library, a typed name that is not an exact match, a rewrite | 15 cents |
-| Diagnosis | Each Send to Claude | 5 to 10 cents |
+| Diagnosis | Each Send to Claude, from a plant's page or from Capture, where naming a plant with no record adds a few tokens | 5 to 10 cents |
 | Derja words | Each Get derja words or Refresh words on a species | 5 to 10 cents (an estimate, not yet measured) |
 | Question | Each Ask | 9 to 18 cents |
 | Planting check | Each Check | 10 to 18 cents, plus about 15 cents for a new profile when the name is not an exact match of a stored one |
@@ -903,6 +926,10 @@ Each answer shows "Usage: N in / M out tokens". "In" leaves out the cached part 
 | "The database returned nothing" | A save came back empty, or, in Ask Claude and the planting check, Claude's reply could not be read. | Try again. |
 | "The photo is too large" | The request was too big for the server. | Take the photo again. |
 | "Could not read the photo: …" | The phone could not open or shrink the photo, and nothing was sent. | Try another photo, in Chrome. |
+| "This plant is no longer in your records." | In Diagnose from Capture, the plant chosen was deleted after the list was read. | Choose another plant, or **Not one of my plants**. |
+| "Your plants could not be read: …" | Diagnose from Capture could not read your plants, usually for lack of a connection. **Not one of my plants** still works. | Tap **Retry** once there is signal. |
+| "Your location is only approximate. Search for the plant instead." | The phone shares only a rough position with the app (Android's approximate location, or Chrome's site setting). | Search for the plant, or allow precise location for the app. |
+| "Your location could not be read. Search for the plant instead." | Location is blocked for the app, or the phone found no position within 15 seconds. | Search for the plant, or allow location and tap **Find plants near me** again. |
 | "The task could not be updated: …" | A Done, Skip or Snooze was not saved. After a Snooze, "This task was already acted on" means it was closed elsewhere first. | On Today, tap **Retry**, then try again; on a plant's page, try again. After "This task was already acted on" there is nothing to redo: the task is closed. |
 | "No free day to move it to" | The day you chose and the seven days after it all hold a done, skipped or snoozed copy of this task. | Do or skip the task, or snooze it by more days. |
 | "That task had already been closed …" | The rain skip or another screen closed it first. | Nothing: the list is up to date. |
@@ -1134,7 +1161,7 @@ npm run dev
 - Identification, profiles, diagnoses, questions and checks need a connection. Today keeps its last list and takes Done and Skip without one; the other lists are not kept on the phone, and nothing else waits to be sent.
 - The morning notifications come once a day, at 06:00 Tunis time or up to an hour later, and the hour cannot be changed in the app. Web Push is the only channel; there is no email.
 - The identifications, the profiles and the diagnoses are in English whatever the app's language, and so are the task titles copied from a profile. The notifications and the morning run's notes follow the language chosen in Settings, English until one is chosen. A check before planting is written in the app's language, and Ask Claude answers in the language of the question.
-- A diagnosis sends one photo, and Ask Claude takes none.
+- A diagnosis sends one photo, and Ask Claude takes none. A diagnosis made from Capture with **Not one of my plants** is kept only once saved to a plant: there is no list of diagnoses without a plant, and Claude's name for that plant is a guess from the photo, not an identification with candidates.
 - A plant is added only through Capture, after a photo and its identification: there is no form to add one by name alone.
 - Plants draws a card for every plant it shows and loads each card's thumbnail at once, on the screen or not. The phone keeps about 500 photos (chapter 12), so with more plants than that shown at once, each opening of the list downloads thumbnails again, a few megabytes on mobile data. A site or zone chip narrows what is drawn.
 - Move to zone (chapter 7) is the only change made to several plant records at once: they cannot be deleted together or moved to the other site together.

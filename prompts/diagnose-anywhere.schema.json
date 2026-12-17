@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "properties": {
+    "plant": {
+      "type": "object",
+      "properties": {
+        "scientific_name": { "type": "string" },
+        "common_name": { "type": "string" },
+        "confidence": { "type": "number" }
+      },
+      "required": ["scientific_name", "common_name", "confidence"],
+      "additionalProperties": false
+    },
+    "summary": { "type": "string" },
+    "likely_causes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cause": { "type": "string" },
+          "kind": { "type": "string", "enum": ["pest", "disease", "nutrient", "water", "sun_heat", "salinity", "mechanical", "other"] },
+          "likelihood": { "type": "number" },
+          "evidence": { "type": "string" }
+        },
+        "required": ["cause", "kind", "likelihood", "evidence"],
+        "additionalProperties": false
+      }
+    },
+    "checks_to_do": { "type": "array", "items": { "type": "string" } },
+    "organic_treatment": { "type": "string" },
+    "spray": { "type": "boolean" },
+    "prevention": { "type": "string" },
+    "urgency": { "type": "string", "enum": ["watch", "this_week", "today"] },
+    "rephotograph_in_days": { "type": "integer" },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": { "type": "string" },
+          "derja": { "type": "string" },
+          "kind": { "type": "string", "enum": ["plant", "pest", "product", "tool", "operation", "other"] }
+        },
+        "required": ["term", "derja", "kind"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["plant", "summary", "likely_causes", "checks_to_do", "organic_treatment", "spray", "prevention", "urgency", "rephotograph_in_days", "terms"],
+  "additionalProperties": false
+}

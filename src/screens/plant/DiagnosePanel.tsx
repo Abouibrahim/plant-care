@@ -1,7 +1,8 @@
 // The diagnosis flow as a full-screen panel over the Plant screen: photo → note → send → result.
 // After Claude answers, the photo is saved as a problem photo (ai_result = the diagnosis, its
 // usage and the note) and the re-photograph reminder is written. Reopened with `existing` (from the
-// journal or the Health tab) it shows the stored diagnosis with the state of its rows.
+// journal or the Health tab) it shows the stored diagnosis with the state of its rows. Opened from
+// Capture with `start` (0.21.0), it sends the photo and the note chosen there at once.
 import { useEffect, useRef, useState } from "react";
 import { Banner } from "../../components/Banner";
 import { PhotoImg } from "../../components/PhotoImg";
@@ -50,16 +51,25 @@ interface Props {
   photos: Photo[];
   /** A saved diagnosis to reopen; omitted, a new one starts. */
   existing?: Photo | null;
+  /**
+   * The photo and the note chosen on Capture (0.21.0): the panel opens on them and sends them at once.
+   * The photo's preview stays Capture's, which revokes it.
+   */
+  start?: { image: PreparedImage; note: string } | null;
   /** After the photo or a task row was written: the screen reloads photos, tasks and the journal. */
   onChanged: () => void;
-  onClose: () => void;
+  /**
+   * `kept`: a diagnosis of this panel is saved, or may still reach the journal (a lost reply being looked
+   * for, a save that failed after the route kept the row); Capture then opens the plant's Health tab.
+   */
+  onClose: (kept: boolean) => void;
 }
 
 
-export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClose }: Props) {
-  const [phase, setPhase] = useState<Phase>(existing ? "result" : "idle");
-  const [image, setImage] = useState<PreparedImage | null>(null);
-  const [note, setNote] = useState("");
+export function DiagnosePanel({ plant, photos, existing = null, start = null, onChanged, onClose }: Props) {
+  const [phase, setPhase] = useState<Phase>(existing ? "result" : start ? "sending" : "idle");
+  const [image, setImage] = useState<PreparedImage | null>(start?.image ?? null);
+  const [note, setNote] = useState(start?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<DiagnoseResponse | null>(null);
   const [saved, setSaved] = useState<Photo | null>(existing);
@@ -76,6 +86,8 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
   // The photo's plan, kept from the first attempt so Save again writes the same object and the same
   // row (and so one re-photograph reminder) instead of a path Storage refuses or a second row.
   const plannedRef = useRef<Planned | null>(null);
+  // Capture's photo is sent once, however often the effect runs (React's development double run).
+  const startedRef = useRef(false);
 
   useEffect(() => {
     const urls = urlsRef.current;
@@ -91,6 +103,14 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
       for (const u of urls) URL.revokeObjectURL(u);
       urls.clear();
     };
+  }, []);
+
+  useEffect(() => {
+    if (!start || existing || startedRef.current) return;
+    startedRef.current = true;
+    void send(start.image, start.note, true);
+    // Once, on opening: the photo and the note are Capture's, fixed for this panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -119,7 +139,7 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
   const unsaved = fresh !== null && saved === null && !saving;
   function close(): boolean {
     if (unsaved && !window.confirm(t.diagnose.closeUnsaved)) return false;
-    onClose();
+    onClose(saved !== null || fresh !== null || reconnecting);
     return true;
   }
 
@@ -175,8 +195,9 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
     if (planned.uploaded) await removePhotoObject(planned.path);
   }
 
-  async function send() {
-    if (!image || phase === "sending") return;
+  /** Sends the photo and the note on screen, or Capture's (`opening`, while the phase already reads sending). */
+  async function send(img: PreparedImage | null = image, text: string = note, opening = false) {
+    if (!img || (phase === "sending" && !opening)) return;
     setPhase("sending");
     setError(null);
     setReconnecting(false);
@@ -185,13 +206,13 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
     // failed upload does not stop a diagnosis that would succeed: the save finishes it. The route
     // writes the row under the planned id once Claude has answered, so a reply lost on the way is
     // found again instead of paid for twice.
-    const planned = plan(image);
-    planned.upload = upload(planned, image);
+    const planned = plan(img);
+    planned.upload = upload(planned, img);
     plannedRef.current = planned;
-    const grower = note.trim();
+    const grower = text.trim();
     try {
       const res = await api.diagnose(
-        { plant_id: plant.id, images: [image.payload], note: grower || undefined, photo: { id: planned.id, storage_path: planned.path, taken_at: planned.takenAt } },
+        { plant_id: plant.id, images: [img.payload], note: grower || undefined, photo: { id: planned.id, storage_path: planned.path, taken_at: planned.takenAt } },
         {
           onReconnecting: () => {
             if (mountedRef.current) setReconnecting(true);
@@ -202,7 +223,7 @@ export function DiagnosePanel({ plant, photos, existing = null, onChanged, onClo
       // that arrives after the sheet was left still reaches the journal with its reminder. A refusal
       // is saved by neither side, so its object goes.
       if (isRefusal(res)) void discard(planned);
-      else void save(image, res, grower);
+      else void save(img, res, grower);
       if (!mountedRef.current) return;
       setResponse(res);
       setPhase("result");

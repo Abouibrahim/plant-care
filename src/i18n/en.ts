@@ -217,6 +217,10 @@ export const en = {
     noCamera: "Could not read the photo",
     confirmedAs: "Confirmed as",
     changeChoice: "Pick another",
+    /** The switch at the top of Capture (0.21.0). */
+    modeLabel: "What for?",
+    modeIdentify: "Identify a plant",
+    modeDiagnose: "Diagnose a problem",
   },
 
   record: {
@@ -420,6 +424,54 @@ export const en = {
       "Answers are not kept yet: the questions table does not exist. Run the SQL from the Setup section of PHASE6.md in the Supabase SQL editor.",
     journalLabel: "Question",
     openConversation: "Open the conversation",
+  },
+
+  /** Diagnose from Capture, with no plant chosen first (0.21.0). */
+  diagnoseAny: {
+    intro: "Photograph the problem close and in focus: a leaf, a shoot, a fruit or the bark. Then choose the plant, or let Claude name it.",
+    whichPlant: "Which plant is this?",
+    nearPhoto: "Near where the photo was taken",
+    nearYou: "Near where you stand",
+    noneNear: (m: number) => `None of your placed plants is within ${m} m.`,
+    noPosition: "This photo has no location.",
+    findNear: "Find plants near me",
+    locating: "Finding where you are…",
+    coarse: "Your location is only approximate. Search for the plant instead.",
+    locateFailed: "Your location could not be read. Search for the plant instead.",
+    /** A distance in whole metres; past 1 km in km. */
+    distance: (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString("en", { maximumFractionDigits: m < 10_000 ? 1 : 0 })} km`),
+    searchPlaceholder: "Search your plants: tag, name or zone",
+    more: (n: number) => `${n} more: keep typing to narrow`,
+    noMatch: "No plant matches.",
+    plantsFailed: "Your plants could not be read",
+    notMine: "Not one of my plants",
+    notMineHint: "Claude names the plant too. Nothing is saved unless you save it to a plant.",
+    whereLabel: "Where is it?",
+    elsewhere: "Elsewhere",
+    diagnose: "Diagnose",
+    diagnosePlant: (tag: string) => `Diagnose ${tag}`,
+    opening: (tag: string) => `Opening ${tag}…`,
+    plantGone: "This plant is no longer in your records.",
+    plantTitle: "The plant",
+    probably: (name: string) => `Probably ${name}`,
+    unknownPlant: "Claude could not name the plant from this photo.",
+    unsaved: "Not saved. Save it to one of your plants to keep it with its treatment log and a reminder, or share it. It goes when you leave this screen.",
+    saveToPlant: "Save to a plant",
+    saveWhich: "Save to which plant?",
+    sameSpecies: (name: string) => `Your plants of this species (${name})`,
+    saveTo: (tag: string) => `Save to ${tag}`,
+    savingTo: (tag: string) => `Saving to ${tag}…`,
+    share: "Share",
+    copied: "Copied.",
+    shareFailed: "The text could not be shared or copied",
+    shareText: {
+      plant: (name: string, pct: number) => `Plant: ${name} (${pct} %)`,
+      unknown: "Plant: not named",
+      causes: "Likely causes",
+      checks: "Checks",
+      treatment: "Treatment",
+      prevention: "Prevention",
+    },
   },
 
   /** Check before planting: a species weighed against the sites and what already grows there. */
@@ -837,9 +889,9 @@ export const en = {
     version: "Version",
     installTitle: "Install on the phone",
     installBody: "Open this page in Chrome, then menu → Add to Home screen.",
-    phaseTitle: "Phase 20",
+    phaseTitle: "Phase 21",
     phaseBody:
-      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, and now the spraying conditions on Today every day: good, fair or poor now, why, and the next good window.",
+      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, the spraying conditions on Today every day: good, fair or poor now, why, and the next good window, and now Diagnose from Capture without opening the plant: the plants near where the photo was taken, a search, or a plant with no record that Claude names too.",
     reminders: {
       title: "Reminders",
       body: "Every morning at 06:00, one notification per site with the tasks due today, the overdue ones, and the windows that open soon, and a weather notification when an alert or a rain skip applies.",

@@ -29,10 +29,12 @@ interface Props {
   tasks: Task[] | null;
   /** After a row was written here: the caller reloads the tasks and the journal. */
   onChanged: () => void;
+  /** The line shown while there is no saved photo; a diagnosis with no plant (0.21.0) says how to keep it. */
+  unsavedNote?: string;
 }
 
 /** A diagnosis as the grower reads it, with "Mark treated" and the state of the re-photograph reminder. */
-export function DiagnosisCard({ plant, diagnosis, usage, photoId, tasks, onChanged }: Props) {
+export function DiagnosisCard({ plant, diagnosis, usage, photoId, tasks, onChanged, unsavedNote }: Props) {
   const [mode, setMode] = useState<"idle" | "treat">("idle");
   const [applied, setApplied] = useState("");
   const [busy, setBusy] = useState<"treat" | "remind" | null>(null);
@@ -222,7 +224,7 @@ export function DiagnosisCard({ plant, diagnosis, usage, photoId, tasks, onChang
             )}
           </>
         )}
-        {!photoId && <p className="small muted">{s.unsaved}</p>}
+        {!photoId && <p className="small muted">{unsavedNote ?? s.unsaved}</p>}
       </section>
 
       {usage && usage.input_tokens > 0 && <p className="small muted">{t.capture.usage(usage.input_tokens, usage.output_tokens)}</p>}
