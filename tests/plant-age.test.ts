@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../src/i18n/en";
 import { fr } from "../src/i18n/fr";
-import { ageKey, ageRangeWords, ageRowFrom, cleanAgeEstimate, estimatedPlantedOn, isEstimatedDate, needsPhoto, pickAgePhotos, plantsToEstimate } from "../src/lib/plantAge";
+import { ageKey, ageRangeWords, ageRowFrom, cleanAgeEstimate, estimatedMonthWords, estimatedPlantedOn, isEstimatedDate, needsPhoto, pickAgePhotos, plantsToEstimate } from "../src/lib/plantAge";
 import type { AgeEstimate, AgeRow } from "../src/types";
 
 const est = (o: Partial<AgeEstimate> = {}): AgeEstimate => ({ judgeable: true, low_years: 2, best_years: 3, high_years: 4, evidence: "trunk", photo_advice: "", ...o });
@@ -91,5 +91,20 @@ describe("plant age rules", () => {
     expect(ageRangeWords(row({ low_years: 0.7, high_years: 1.2 }), en)).toBe("8 to 14 months");
     expect(ageRangeWords(row({ low_years: 2, high_years: 4 }), en)).toBe("2 to 4 yrs");
     expect(ageRangeWords(row({ low_years: 2, high_years: 4 }), fr)).toBe("2 à 4 ans");
+  });
+  it("prints one value when both ends round the same", () => {
+    expect(ageRangeWords(row({ low_years: 2.1, high_years: 2.3 }), en)).toBe("about 2 yrs");
+    expect(ageRangeWords(row({ low_years: 2.1, high_years: 2.3 }), fr)).toBe("environ 2 ans");
+    expect(ageRangeWords(row({ low_years: 0.65, high_years: 0.68 }), en)).toBe("about 8 months");
+    expect(ageRangeWords(row({ low_years: 0.65, high_years: 0.68 }), fr)).toBe("environ 8 mois");
+  });
+  it("says under 1 month when the high end rounds to 0 months", () => {
+    expect(ageRangeWords(row({ low_years: 0, high_years: 0.03 }), en)).toBe("under 1 month");
+    expect(ageRangeWords(row({ low_years: 0, high_years: 0.03 }), fr)).toBe("moins d'un mois");
+  });
+  it("words the estimated month in the app's locale", () => {
+    expect(estimatedMonthWords("2023-12-01", "en")).toBe("Dec 2023");
+    expect(estimatedMonthWords("2023-12-01", "fr")).toBe("déc. 2023");
+    expect(estimatedMonthWords("nonsense", "en")).toBe("nonsense");
   });
 });

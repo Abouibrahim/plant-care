@@ -102,8 +102,22 @@ export function needsPhoto(plants: AgePlant[], photosByPlant: AgePhotos, rows: M
   return classifyUndated(plants, photosByPlant, rows).filter((x) => x.kind !== "send").map((x) => x.id);
 }
 
-/** "8 to 14 months" while the high end is under two years, else "2 to 4 yrs". */
+/** "8 to 14 months" while the high end is under two years, else "2 to 4 yrs"; one value when both ends round the same. */
 export function ageRangeWords(row: AgeRow, t: Strings): string {
-  if (row.high_years < 2) return t.plantAge.rangeMonths(Math.round(row.low_years * 12), Math.round(row.high_years * 12));
-  return t.plantAge.rangeYears(Math.round(row.low_years), Math.round(row.high_years));
+  if (row.high_years < 2) {
+    const lo = Math.round(row.low_years * 12);
+    const hi = Math.round(row.high_years * 12);
+    if (hi < 1) return t.plantAge.underMonth;
+    return lo === hi ? t.plantAge.aboutMonths(hi) : t.plantAge.rangeMonths(lo, hi);
+  }
+  const lo = Math.round(row.low_years);
+  const hi = Math.round(row.high_years);
+  return lo === hi ? t.plantAge.aboutYears(hi) : t.plantAge.rangeYears(lo, hi);
+}
+
+/** "Dec 2023" / "déc. 2023": the month of an estimated date, in the app's language. */
+export function estimatedMonthWords(iso: string, locale: string): string {
+  const p = parseIso(iso);
+  if (!p) return iso;
+  return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(p.y, p.m - 1, 1)));
 }
