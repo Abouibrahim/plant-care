@@ -71,26 +71,35 @@ export function pickAgePhotos<P extends { id: string; taken_at: string }>(photos
   return [...photos].sort((a, b) => (a.taken_at < b.taken_at ? 1 : a.taken_at > b.taken_at ? -1 : 0)).slice(0, 2);
 }
 
-/** Which undated plants to send (sorted by tag) and which have no photo. */
-export function plantsToEstimate(
-  plants: Array<{ id: string; tag: string; planted_on: string | null }>,
-  photosByPlant: Map<string, Array<{ id: string; taken_at: string }>>,
-  rows: Map<string, AgeRow>,
-): { toSend: string[]; noPhoto: string[] } {
-  const toSend: string[] = [];
-  const noPhoto: string[] = [];
+type AgePlant = { id: string; tag: string; planted_on: string | null };
+type AgePhotos = Map<string, Array<{ id: string; taken_at: string }>>;
+
+/** Each undated plant (sorted by tag) with what to do about it: send it, no photo, or unclear on the same photos. */
+function classifyUndated(plants: AgePlant[], photosByPlant: AgePhotos, rows: Map<string, AgeRow>) {
+  const out: Array<{ id: string; kind: "send" | "noPhoto" | "skipped" }> = [];
   const sorted = [...plants].filter((p) => p.planted_on === null).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
   for (const plant of sorted) {
     const picked = pickAgePhotos(photosByPlant.get(plant.id) ?? []).map((p) => p.id);
     if (picked.length === 0) {
-      noPhoto.push(plant.id);
+      out.push({ id: plant.id, kind: "noPhoto" });
       continue;
     }
     const row = rows.get(plant.id);
-    if (row && row.status === "unclear" && row.photo_ids.length === picked.length && row.photo_ids.every((id, i) => id === picked[i])) continue;
-    toSend.push(plant.id);
+    const same = row && row.status === "unclear" && row.photo_ids.length === picked.length && row.photo_ids.every((id, i) => id === picked[i]);
+    out.push({ id: plant.id, kind: same ? "skipped" : "send" });
   }
-  return { toSend, noPhoto };
+  return out;
+}
+
+/** Which undated plants to send (sorted by tag) and which have no photo. */
+export function plantsToEstimate(plants: AgePlant[], photosByPlant: AgePhotos, rows: Map<string, AgeRow>): { toSend: string[]; noPhoto: string[] } {
+  const c = classifyUndated(plants, photosByPlant, rows);
+  return { toSend: c.filter((x) => x.kind === "send").map((x) => x.id), noPhoto: c.filter((x) => x.kind === "noPhoto").map((x) => x.id) };
+}
+
+/** Undated plants that need a whole-plant photo: no photo yet, or unclear on the photos they still have. By tag. */
+export function needsPhoto(plants: AgePlant[], photosByPlant: AgePhotos, rows: Map<string, AgeRow>): string[] {
+  return classifyUndated(plants, photosByPlant, rows).filter((x) => x.kind !== "send").map((x) => x.id);
 }
 
 /** "8 to 14 months" while the high end is under two years, else "2 to 4 yrs". */

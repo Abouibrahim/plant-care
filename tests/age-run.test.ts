@@ -69,11 +69,14 @@ describe("runAgeBatch", () => {
 
   it("stops before the next plant when asked", async () => {
     let stop = false;
-    const { d } = deps(async () => {
+    const sent: string[] = [];
+    const { d } = deps(async (id) => {
+      sent.push(id);
       stop = true;
       return reply("estimated");
     }, () => stop);
     const s = await runAgeBatch(["a", "b", "c"], d);
+    expect(sent).toEqual(["a"]);
     expect(s.dated).toEqual(["a"]);
     expect(s.done).toBe(1);
   });

@@ -1127,6 +1127,8 @@ export const fr: Strings = {
     summary: (d: number, u: number, f: number) => `${d} datée${d > 1 ? "s" : ""} · ${u} ${u > 1 ? "demandent" : "demande"} une photo de la plante entière · ${f} en échec`,
     offline: (done: number) => `Pas de connexion : arrêt après ${done} ${done > 1 ? "plantes" : "plante"}`,
     noPhoto: "Pas encore de photo",
+    nothingNew: "Rien de nouveau à estimer : ajoutez une photo de la plante entière aux plantes ci-dessous.",
+    stopping: "Arrêt après cette plante…",
     loadFailed: "Impossible de lire les plantes",
   },
   enums: {

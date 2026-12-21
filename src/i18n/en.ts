@@ -1194,6 +1194,8 @@ export const en = {
     summary: (d: number, u: number, f: number) => `${d} dated · ${u} need a whole-plant photo · ${f} failed`,
     offline: (done: number) => `No connection: stopped after ${done} ${done === 1 ? "plant" : "plants"}`,
     noPhoto: "No photo yet",
+    nothingNew: "Nothing new to estimate: add a whole-plant photo to the plants below.",
+    stopping: "Stopping after this plant…",
     loadFailed: "Could not read the plants",
   },
   enums: {

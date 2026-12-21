@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../src/i18n/en";
 import { fr } from "../src/i18n/fr";
-import { ageKey, ageRangeWords, ageRowFrom, cleanAgeEstimate, estimatedPlantedOn, isEstimatedDate, pickAgePhotos, plantsToEstimate } from "../src/lib/plantAge";
+import { ageKey, ageRangeWords, ageRowFrom, cleanAgeEstimate, estimatedPlantedOn, isEstimatedDate, needsPhoto, pickAgePhotos, plantsToEstimate } from "../src/lib/plantAge";
 import type { AgeEstimate, AgeRow } from "../src/types";
 
 const est = (o: Partial<AgeEstimate> = {}): AgeEstimate => ({ judgeable: true, low_years: 2, best_years: 3, high_years: 4, evidence: "trunk", photo_advice: "", ...o });
@@ -57,6 +57,27 @@ describe("plant age rules", () => {
     const photos = new Map([["p1", [{ id: "a1", taken_at: "2026-01-01" }]]]);
     const rows = new Map([["p1", row({ photo_ids: ["a1"] })]]);
     expect(plantsToEstimate([{ id: "p1", tag: "A", planted_on: null }], photos, rows).toSend).toEqual(["p1"]);
+  });
+  it("lists the undated plants that need a whole-plant photo, by tag", () => {
+    const plants = [
+      { id: "p1", tag: "D", planted_on: null }, // unclear, same photos: needs a photo
+      { id: "p2", tag: "C", planted_on: null }, // never asked: will be sent
+      { id: "p3", tag: "B", planted_on: "2020-01-01" }, // dated
+      { id: "p4", tag: "A", planted_on: null }, // no photo
+      { id: "p5", tag: "E", planted_on: null }, // unclear, but a newer photo: will be sent
+    ];
+    const photos = new Map([
+      ["p1", [{ id: "a1", taken_at: "2026-01-01" }]],
+      ["p2", [{ id: "a2", taken_at: "2026-01-01" }]],
+      ["p5", [{ id: "n5", taken_at: "2026-02-01" }]],
+    ]);
+    const rows = new Map([
+      ["p1", row({ status: "unclear", planted_on: null, photo_ids: ["a1"] })],
+      ["p5", row({ status: "unclear", planted_on: null, photo_ids: ["o5"] })],
+    ]);
+    expect(needsPhoto(plants, photos, rows)).toEqual(["p4", "p1"]);
+    const all = plantsToEstimate(plants, photos, rows);
+    expect(all.toSend).toEqual(["p2", "p5"]);
   });
   it("reads a malformed row as null and a good one back", () => {
     expect(ageRowFrom({ status: "maybe" })).toBeNull();
