@@ -28,7 +28,7 @@ Reference: on 2026-12-17, 20 farm plants had no planting date and counted as mat
 1. Settings → Planting dates says how many plants have no date and shows **Estimate missing planting dates (N plants)**; with none undated it reads "Every plant has a planting date." and shows no button.
 2. The run shows "1 of N · tag" and **Stop**; Stop finishes the plant in progress and the card reads the summary, "12 dated · 6 need a whole-plant photo · 2 failed".
 3. A dated plant's page reads "Planted ≈ Dec 2023 · estimated (2 to 4 yrs)" (in French "Planté ≈ déc. 2023 · estimé (2 à 4 ans)"); a range whose ends round alike reads "about 2 yrs".
-4. Edit record with a date typed on that plant: the page reads "Planted on <date> · N months" again, and a second run does not touch it.
+4. Edit record with a date typed on that plant: the page reads "Planted <date> · N months old (establishment)" (or "N years old (mature)") again, and a second run does not touch it.
 5. A young tree dated within the last 24 months shows establishment waterings on Today after the run, without opening Refresh.
 6. A close-up leaf photo comes back unclear: nothing is saved, the plant is listed with Claude's advice, and a second run does not send it again until a new photo is added to it.
 7. With the phone in airplane mode part-way through, the run stops with "No connection: stopped after N plants"; the next tap carries on, skipping the plants already dated.

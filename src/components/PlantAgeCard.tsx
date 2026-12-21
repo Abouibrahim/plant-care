@@ -140,7 +140,7 @@ export function PlantAgeCard() {
           {loaded.need.map((id) => (
             <li key={id}>
               <Link to={`/plants/${id}`}>{loaded.tags.get(id) ?? id}</Link>{" "}
-              <span className="small muted">{loaded.rows.get(id)?.photo_advice || A.noPhoto}</span>
+              <span className="small muted">{loaded.rows.get(id)?.photo_advice || ((loaded.photos.get(id) ?? []).length === 0 ? A.noPhoto : A.wholePlant)}</span>
             </li>
           ))}
         </ul>

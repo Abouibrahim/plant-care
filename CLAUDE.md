@@ -72,7 +72,7 @@ tests/               vitest over the dates, the error reader, the task expansion
                      data/ holds a real Open-Meteo answer and the spray texts)
 docs/                SPEC.md (the design), DECISIONS.md (the deviations), REVIEW-2026-10-30.md (the review of 0.9.0 behind Phase 10;
                      Phase 11 is item 1 of the feature review of 2026-10-25, Phases 12 and 13 Mohamed's requests of 2026-11-01 and
-                     2026-11-03), USER-GUIDE.md (the app as built), superpowers/ (the designs and plans of Phases 16 to 19 and 22)
+                     2026-11-03), USER-GUIDE.md (the app as built), superpowers/ (the designs and plans of Phases 16 to 19, 22 and 23)
 PHASE1.md … PHASE23.md, UI-REFRESH.md   milestones with their ★ setup steps and acceptance tests
 .github/workflows/checks.yml            the four checks on every push (Phase 15)
 vercel.json, vite.config.ts, .env.example   the cron and the function limits; the manifest and the service worker; the variable names
