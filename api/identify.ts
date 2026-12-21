@@ -1,4 +1,5 @@
 // POST /api/identify  { images: [{ media_type, data }], site? }  ->  IdentifyResult + usage
+//                  with age: { plant_id, photo_ids, asked_at }: the plant's planting date estimated from its photos (api/_age.ts)
 import { keepAlive, reply, type VercelRequest, type VercelResponse } from "./_http.js";
 import { callJson, imagesThenText, readPrompt, readSchema } from "./_claude.js";
 import { ageHandler, parseAgeInput } from "./_age.js";

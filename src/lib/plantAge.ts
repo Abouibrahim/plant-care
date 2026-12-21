@@ -75,9 +75,12 @@ type AgePlant = { id: string; tag: string; planted_on: string | null };
 type AgePhotos = Map<string, Array<{ id: string; taken_at: string }>>;
 
 /** Each undated plant (sorted by tag) with what to do about it: send it, no photo, or unclear on the same photos. */
+// The Plants list's order of tags (plantList.ts), built here to keep this file light.
+const TAGS = new Intl.Collator(undefined, { numeric: true });
+
 function classifyUndated(plants: AgePlant[], photosByPlant: AgePhotos, rows: Map<string, AgeRow>) {
   const out: Array<{ id: string; kind: "send" | "noPhoto" | "skipped" }> = [];
-  const sorted = [...plants].filter((p) => p.planted_on === null).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  const sorted = [...plants].filter((p) => p.planted_on === null).sort((a, b) => TAGS.compare(a.tag, b.tag));
   for (const plant of sorted) {
     const picked = pickAgePhotos(photosByPlant.get(plant.id) ?? []).map((p) => p.id);
     if (picked.length === 0) {

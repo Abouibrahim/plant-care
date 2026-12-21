@@ -37,6 +37,11 @@ describe("plant age rules", () => {
     const ps = [{ id: "a", taken_at: "2026-01-01" }, { id: "c", taken_at: "2026-03-01" }, { id: "b", taken_at: "2026-02-01" }];
     expect(pickAgePhotos(ps).map((p) => p.id)).toEqual(["c", "b"]);
   });
+  it("orders the plants like the Plants list: F2 before F10", () => {
+    const plants = [{ id: "a", tag: "F10", planted_on: null }, { id: "b", tag: "F2", planted_on: null }];
+    const photos = new Map([["a", [{ id: "a1", taken_at: "2026-01-01" }]], ["b", [{ id: "b1", taken_at: "2026-01-01" }]]]);
+    expect(plantsToEstimate(plants, photos, new Map()).toSend).toEqual(["b", "a"]);
+  });
   it("skips an unclear plant until a new photo arrives", () => {
     const plants = [
       { id: "p4", tag: "D", planted_on: null }, { id: "p3", tag: "C", planted_on: "2020-01-01" },

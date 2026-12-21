@@ -1,5 +1,5 @@
 // The age mode of /api/identify: estimate how long a plant has stood where it is from its newest
-// saved photos, write planted_on (only while it is empty) and the settings row `age:<plant id>`
+// saved photos, write the settings row `age:<plant id>` and then planted_on (only while it is empty)
 // before replying, then expand the plant's tasks. A lost reply is found by that row.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callJson, imagesThenText, readPrompt, readSchema, ZERO_USAGE } from "./_claude.js";
@@ -40,7 +40,7 @@ export async function ageHandler(res: VercelResponse, db: SupabaseClient, images
     sendError(res, 400, "age.photo_ids must have one id per image");
     return;
   }
-  const { data: plant, error } = await db.from("plants").select("id, planted_on, site, species(*)").eq("id", input.plant_id).maybeSingle();
+  const { data: plant, error } = await db.from("plants").select("id, planted_on, site, species(scientific_name, common_names, plant_type, lifecycle)").eq("id", input.plant_id).maybeSingle();
   if (error) throw error;
   if (!plant) {
     sendError(res, 404, "Plant not found");
@@ -78,20 +78,8 @@ export async function ageHandler(res: VercelResponse, db: SupabaseClient, images
     estimate = { judgeable: false, low_years: 0, best_years: 0, high_years: 0, evidence: result.refusal, photo_advice: "" };
   }
 
-  let plantedOn: string | null = null;
-  if (estimate.judgeable) {
-    const date = estimatedPlantedOn(today, estimate.best_years);
-    const { data: changed, error: updateError } = await db.from("plants").update({ planted_on: date }).eq("id", input.plant_id).is("planted_on", null).select("id");
-    if (updateError) throw updateError;
-    if (!changed || changed.length === 0) {
-      // A date was typed during the call: it stays, and no mark is written.
-      if (result.ok) await result.recorded;
-      reply(res, 200, { status: "has_date", ...usage } satisfies AgeResponse);
-      return;
-    }
-    plantedOn = date;
-  }
-
+  // The row goes first: a planted_on without its mark would pass for a typed date, never offered again.
+  const plantedOn = estimate.judgeable ? estimatedPlantedOn(today, estimate.best_years) : null;
   const row: AgeRow = {
     status: estimate.judgeable ? "estimated" : "unclear",
     low_years: estimate.low_years,
@@ -104,8 +92,24 @@ export async function ageHandler(res: VercelResponse, db: SupabaseClient, images
     asked_at: input.asked_at,
     at: new Date().toISOString(),
   };
-  await upsertSetting(db, ageKey(input.plant_id), row);
+  const written = await upsertSetting(db, ageKey(input.plant_id), row);
   if (plantedOn) {
+    if (!written) {
+      if (result.ok) await result.recorded;
+      sendError(res, 502, "Could not save the estimate; try again");
+      return;
+    }
+    const { data: changed, error: updateError } = await db.from("plants").update({ planted_on: plantedOn }).eq("id", input.plant_id).is("planted_on", null).select("id");
+    if (updateError) {
+      if (result.ok) await result.recorded;
+      throw updateError;
+    }
+    if (!changed || changed.length === 0) {
+      // A date was typed during the call: it stays. The row's date differs from the plant's, so it marks nothing.
+      if (result.ok) await result.recorded;
+      reply(res, 200, { status: "has_date", ...usage } satisfies AgeResponse);
+      return;
+    }
     try {
       await runExpansion(db, today, input.plant_id, await readStrings(db));
     } catch (err) {

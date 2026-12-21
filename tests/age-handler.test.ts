@@ -8,10 +8,12 @@ import { window as windowRule } from "./fixtures";
 import { fake } from "./http";
 import { resetState, sharedState } from "./mockdb";
 
+const hooks = vi.hoisted(() => ({ options: {} as import("./mockdb").MockOptions }));
+
 vi.mock("../api/_supabase.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../api/_supabase.js")>();
   const { makeClient, sharedState } = await import("./mockdb");
-  return { ...real, verifyUser: vi.fn(async () => ({ id: "owner" })), serviceClient: () => makeClient(sharedState) };
+  return { ...real, verifyUser: vi.fn(async () => ({ id: "owner" })), serviceClient: () => makeClient(sharedState, hooks.options) };
 });
 
 vi.mock("../api/_claude.js", async (importOriginal) => {
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-21T10:00:00Z"));
   resetState(sharedState);
+  hooks.options = {};
   vi.mocked(callJson).mockReset();
   vi.mocked(runExpansion).mockClear();
   sharedState.species.push({
@@ -104,8 +107,44 @@ describe("POST /api/identify with age", () => {
     });
     const { body } = await post(BODY);
     expect(plant().planted_on).toBe("2025-04-10");
-    expect(setting(`age:${PLANT}`)).toBeUndefined();
+    // The row went first and stays as a record; its date differs from the typed one, so it marks nothing.
+    expect(setting(`age:${PLANT}`)).toMatchObject({ status: "estimated", planted_on: "2023-12-01" });
     expect(body).toMatchObject({ status: "has_date", output_tokens: 300 });
+  });
+
+  it("writes the age row before it writes planted_on", async () => {
+    answers(GOOD);
+    const order: string[] = [];
+    hooks.options = {
+      onQuery: (q) => {
+        if ((q.table === "settings" && q.op === "upsert") || (q.table === "plants" && q.op === "update")) order.push(`${q.table}:${q.op}`);
+      },
+    };
+    await post(BODY);
+    expect(order.slice(0, 2)).toEqual(["settings:upsert", "plants:update"]);
+  });
+
+  it("writes no date and answers 502 when the age row cannot be saved", async () => {
+    answers(GOOD);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let fail = true;
+    hooks.options = {
+      respond: (q) => {
+        if (fail && q.table === "settings" && q.op === "upsert") {
+          fail = false; // only the age row's write fails; the ledger's goes through
+          return { data: null, error: { message: "settings down" } } as never;
+        }
+        return undefined;
+      },
+    };
+    const { status, body } = await post(BODY);
+    spy.mockRestore();
+    expect(status).toBe(502);
+    expect(body).toMatchObject({ error: "Could not save the estimate; try again" });
+    expect(plant().planted_on).toBeNull();
+    expect(runExpansion).not.toHaveBeenCalled();
+    const ledger = sharedState.settings.find((r) => String(r.key).startsWith("usage:"))?.value as { by_route?: { age?: { calls: number } } };
+    expect(ledger.by_route?.age?.calls).toBe(1);
   });
 
   it("saves nothing but the row when Claude cannot judge", async () => {
