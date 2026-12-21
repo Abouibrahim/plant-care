@@ -298,4 +298,41 @@ describe("a lost diagnosis with no plant (0.21.0)", () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect(await settled).toBeInstanceOf(LostReplyError);
   });
+  describe("estimateAge", () => {
+    const ASKED_AGE = "2026-12-21T09:00:00.000Z";
+    const ageRow = (asked_at: string) => ({
+      status: "estimated",
+      low_years: 2,
+      best_years: 3,
+      high_years: 5,
+      planted_on: "2023-12-01",
+      photo_ids: ["p1", "p2"],
+      evidence: "Trunk girth",
+      photo_advice: "",
+      asked_at,
+      at: asked_at,
+    });
+    const ageRequest = { images: [{ media_type: "image/jpeg" as const, data: "eA==" }], age: { plant_id: "pl1", photo_ids: ["p1"], asked_at: ASKED_AGE } };
+
+    it("finds a lost age reply by asked_at", async () => {
+      const { fetchMock } = mockFetch([lost()]);
+      const settled = api.estimateAge(ageRequest).then(
+        (r) => r,
+        (e: unknown) => e,
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      sharedState.settings.push({ key: "age:pl1", value: ageRow(ASKED_AGE) });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await settled).toMatchObject({ status: "estimated", row: { planted_on: "2023-12-01" }, input_tokens: 0 });
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("ignores a row from an earlier run", async () => {
+      mockFetch([lost()]);
+      sharedState.settings.push({ key: "age:pl1", value: ageRow("2026-12-15T09:00:00.000Z") });
+      const settled = api.estimateAge(ageRequest).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(await settled).toBeInstanceOf(LostReplyError);
+    });
+  });
 });

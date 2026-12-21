@@ -4,10 +4,13 @@
 import { supabase } from "./supabase";
 import { getCheck, getPhoto, getQuestion, getSetting, getSpeciesWords, notifyTasksChanged } from "./db";
 import { looseFromRow } from "./diagnoseAnywhere";
+import { ageKey, ageRowFrom } from "./plantAge";
 import { problemResult } from "./diagnosis";
 import { ApiError, isNetworkFailure, LostReplyError } from "./errors";
 import {
   expansionChanged,
+  type AgeRequest,
+  type AgeResponse,
   type AskRequest,
   type AskResponse,
   type CheckRequest,
@@ -197,6 +200,31 @@ export const api = {
     withRecovery<LooseDiagnoseResponse>(
       () => callApi<LooseDiagnoseResponse>("diagnose", req),
       () => getSetting<unknown>(LOOSE_DIAGNOSIS_KEY, lookupBound()).then((raw) => looseFromRow(raw, req.asked_at)),
+      opts,
+    ),
+  /**
+   * A plant's planting date estimated from its saved photos (0.23.0). The route keeps the estimate in
+   * the settings row `age:<plant id>` with the time the app asked, so a lost reply is found there,
+   * taken only when it carries this request's time.
+   */
+  estimateAge: (req: AgeRequest, opts?: RecoverOptions) =>
+    withRecovery<AgeResponse>(
+      () => callApi<AgeResponse>("identify", req),
+      () =>
+        getSetting<unknown>(ageKey(req.age.plant_id), lookupBound()).then((raw) => {
+          const row = ageRowFrom(raw);
+          if (!row || row.asked_at !== req.age.asked_at) return null;
+          return {
+            status: row.status,
+            row,
+            model: null,
+            input_tokens: 0,
+            output_tokens: 0,
+            thinking_tokens: 0,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+          };
+        }),
       opts,
     ),
   /** A free question about one plant, with the earlier exchanges; with the row's id, the route stores the answer and a lost reply is found again. */
