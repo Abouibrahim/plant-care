@@ -1,6 +1,7 @@
 // POST /api/identify  { images: [{ media_type, data }], site? }  ->  IdentifyResult + usage
 import { keepAlive, reply, type VercelRequest, type VercelResponse } from "./_http.js";
 import { callJson, imagesThenText, readPrompt, readSchema } from "./_claude.js";
+import { ageHandler, parseAgeInput } from "./_age.js";
 import { parseImages } from "./_images.js";
 import { handleError, sendError, serviceClient, verifyUser } from "./_supabase.js";
 import { recordUsage } from "./_usage.js";
@@ -21,6 +22,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const images = parseImages((req.body as IdentifyRequest | undefined)?.images);
     if (typeof images === "string") {
       sendError(res, 400, images);
+      return;
+    }
+    if ((req.body as { age?: unknown }).age !== undefined) {
+      const input = parseAgeInput(req.body);
+      if (typeof input === "string") {
+        sendError(res, 400, input);
+        return;
+      }
+      await ageHandler(res, serviceClient(), images, input);
       return;
     }
     const site = (req.body as IdentifyRequest).site;

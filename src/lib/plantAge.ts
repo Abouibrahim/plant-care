@@ -1,9 +1,9 @@
 // The pure rules for planting dates estimated from photos: cleaning Claude's numbers, the date,
 // which plants to send, and the "estimated" mark. Shared by the app and the functions (api/ imports
 // this file), so it imports only types and dates.ts.
-import type { AgeEstimate, AgeRow } from "../types";
-import type { Strings } from "../i18n/en";
-import { isoDate, parseIso } from "./dates";
+import type { AgeEstimate, AgeRow } from "../types.js";
+import type { Strings } from "../i18n/en.js";
+import { isoDate, parseIso } from "./dates.js";
 
 export const AGE_KEY_PREFIX = "age:";
 
