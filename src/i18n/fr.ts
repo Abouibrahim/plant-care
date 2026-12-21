@@ -1118,6 +1118,16 @@ export const fr: Strings = {
   plantAge: {
     rangeMonths: (lo: number, hi: number) => `${lo} à ${hi} mois`,
     rangeYears: (lo: number, hi: number) => `${lo} à ${hi} ans`,
+    title: "Dates de plantation",
+    intro: (n: number) => `${n} ${n === 1 ? "plante n'a" : "plantes n'ont"} pas de date de plantation. Claude peut estimer leur âge d'après les photos que vous avez enregistrées.`,
+    none: "Toutes les plantes ont une date de plantation.",
+    start: (n: number) => `Estimer les dates de plantation manquantes (${n} ${n === 1 ? "plante" : "plantes"})`,
+    progress: (i: number, n: number, tag: string) => `${i} sur ${n} · ${tag}`,
+    stop: "Arrêter",
+    summary: (d: number, u: number, f: number) => `${d} datée${d > 1 ? "s" : ""} · ${u} ${u > 1 ? "demandent" : "demande"} une photo de la plante entière · ${f} en échec`,
+    offline: (done: number) => `Pas de connexion : arrêt après ${done} ${done > 1 ? "plantes" : "plante"}`,
+    noPhoto: "Pas encore de photo",
+    loadFailed: "Impossible de lire les plantes",
   },
   enums: {
     plant_type: {

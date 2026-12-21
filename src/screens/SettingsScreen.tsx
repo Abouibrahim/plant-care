@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Banner } from "../components/Banner";
+import { PlantAgeCard } from "../components/PlantAgeCard";
 import { Spinner } from "../components/Spinner";
 import { SiteLabel } from "../components/TypeIcon";
 import { lang, LANGS, storedLang, storeLang, t, type Lang } from "../i18n";
@@ -1098,6 +1099,7 @@ export function SettingsScreen() {
       <RemindersCard />
       <WeatherSettingsCard />
       <WaterSettingsCard />
+      <PlantAgeCard />
       <LanguageCard />
       <TaskDerjaCard />
       <BackupCard />

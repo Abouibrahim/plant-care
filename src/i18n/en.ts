@@ -1185,6 +1185,16 @@ export const en = {
   plantAge: {
     rangeMonths: (lo: number, hi: number) => `${lo} to ${hi} months`,
     rangeYears: (lo: number, hi: number) => `${lo} to ${hi} yrs`,
+    title: "Planting dates",
+    intro: (n: number) => `${n} ${n === 1 ? "plant has" : "plants have"} no planting date. Claude can estimate their age from the photos you've saved.`,
+    none: "Every plant has a planting date.",
+    start: (n: number) => `Estimate missing planting dates (${n} ${n === 1 ? "plant" : "plants"})`,
+    progress: (i: number, n: number, tag: string) => `${i} of ${n} · ${tag}`,
+    stop: "Stop",
+    summary: (d: number, u: number, f: number) => `${d} dated · ${u} need a whole-plant photo · ${f} failed`,
+    offline: (done: number) => `No connection: stopped after ${done} ${done === 1 ? "plant" : "plants"}`,
+    noPhoto: "No photo yet",
+    loadFailed: "Could not read the plants",
   },
   enums: {
     plant_type: {
