@@ -1082,7 +1082,7 @@ export const en = {
       body: "The calls of this month and the one before, added up by the functions as they are made, with an estimate at Claude Fable 5.1 list prices. Vercel and Supabase stay on their free tiers.",
       month: (month: string, calls: number, cost: string) => `${month}: ${calls === 1 ? "1 call" : `${calls} calls`}, about ${cost}`,
       none: (month: string) => `${month}: no call`,
-      routes: { identify: "identifications", profile: "profiles", diagnose: "diagnoses", ask: "questions", check: "checks", derja: "derja word lists" },
+      routes: { identify: "identifications", profile: "profiles", diagnose: "diagnoses", ask: "questions", check: "checks", derja: "derja word lists", age: "age estimates" },
       byRoute: (parts: string) => `By kind: ${parts}`,
       tokens: (input: number, output: number) => `${input.toLocaleString()} in / ${output.toLocaleString()} out tokens (thinking included)`,
       failed: (n: number) => (n === 1 ? "1 call failed after spending" : `${n} calls failed after spending`),
@@ -1181,6 +1181,11 @@ export const en = {
     noData: "The database returned nothing",
   },
 
+  /** Planting dates estimated from photos (src/lib/plantAge.ts). */
+  plantAge: {
+    rangeMonths: (lo: number, hi: number) => `${lo} to ${hi} months`,
+    rangeYears: (lo: number, hi: number) => `${lo} to ${hi} yrs`,
+  },
   enums: {
     plant_type: {
       tree: "Tree",

@@ -1024,7 +1024,7 @@ export const fr: Strings = {
       body: "Les appels de ce mois et du mois précédent, additionnés par les fonctions au fil des appels, avec une estimation aux prix publics de Claude Fable 5.1. Vercel et Supabase restent sur leurs offres gratuites.",
       month: (month, calls, cost) => `${month} : ${calls === 1 ? "1 appel" : `${calls} appels`}, environ ${cost}`,
       none: (month) => `${month} : aucun appel`,
-      routes: { identify: "identifications", profile: "fiches", diagnose: "diagnostics", ask: "questions", check: "vérifications", derja: "listes de mots derja" },
+      routes: { identify: "identifications", profile: "fiches", diagnose: "diagnostics", ask: "questions", check: "vérifications", derja: "listes de mots derja", age: "estimations d'âge" },
       byRoute: (parts) => `Par type : ${parts}`,
       tokens: (input, output) => `${input.toLocaleString()} jetons en entrée / ${output.toLocaleString()} en sortie (réflexion comprise)`,
       failed: (n) => (n === 1 ? "1 appel en échec après dépense" : `${n} appels en échec après dépense`),
@@ -1115,6 +1115,10 @@ export const fr: Strings = {
     noData: "La base de données n'a rien renvoyé",
   },
 
+  plantAge: {
+    rangeMonths: (lo: number, hi: number) => `${lo} à ${hi} mois`,
+    rangeYears: (lo: number, hi: number) => `${lo} à ${hi} ans`,
+  },
   enums: {
     plant_type: {
       tree: "Arbre",
