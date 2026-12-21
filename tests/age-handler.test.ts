@@ -19,7 +19,13 @@ vi.mock("../api/_claude.js", async (importOriginal) => {
   return { ...real, callJson: vi.fn() };
 });
 
+vi.mock("../api/_tasks.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../api/_tasks.js")>();
+  return { ...real, runExpansion: vi.fn(real.runExpansion) };
+});
+
 const { callJson } = await import("../api/_claude.js");
+const { runExpansion } = await import("../api/_tasks.js");
 const { default: handler } = await import("../api/identify.js");
 
 const PLANT = "11111111-1111-4111-8111-111111111111";
@@ -54,6 +60,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-21T10:00:00Z"));
   resetState(sharedState);
   vi.mocked(callJson).mockReset();
+  vi.mocked(runExpansion).mockClear();
   sharedState.species.push({
     id: "sp1",
     scientific_name: "Olea europaea",
@@ -114,8 +121,9 @@ describe("POST /api/identify with age", () => {
     answers({ ...GOOD, best_years: 400 });
     const { body } = await post(BODY);
     expect(plant().planted_on).toBeNull();
-    expect(setting(`age:${PLANT}`)).toMatchObject({ status: "unclear", planted_on: null });
+    expect(setting(`age:${PLANT}`)).toMatchObject({ status: "unclear", planted_on: null, low_years: 0, best_years: 0, high_years: 0 });
     expect(body.status).toBe("unclear");
+    expect(sharedState.tasks).toHaveLength(0);
   });
 
   it("keeps a refusal as an unclear row", async () => {
@@ -129,11 +137,16 @@ describe("POST /api/identify with age", () => {
   it("does not fail the paid call when the expansion throws", async () => {
     answers(GOOD);
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    sharedState.species[0].care_calendar = "not a calendar" as never;
-    const { status } = await post(BODY);
+    vi.mocked(runExpansion).mockRejectedValueOnce(new Error("expansion boom"));
+    const { status, body } = await post(BODY);
+    const logged = spy.mock.calls.map((c) => String(c[0]));
     spy.mockRestore();
     expect(status).toBe(200);
+    expect(body.status).toBe("estimated");
     expect(plant().planted_on).toBe("2023-12-01");
+    expect(setting(`age:${PLANT}`)).toMatchObject({ status: "estimated", planted_on: "2023-12-01" });
+    expect(runExpansion).toHaveBeenCalledTimes(1);
+    expect(logged).toEqual(["expansion after the age estimate failed: expansion boom"]);
   });
 
   it("adds the call to the ledger under age", async () => {
