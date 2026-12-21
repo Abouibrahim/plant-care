@@ -10,10 +10,12 @@ import { WRITE_TIMEOUT_MS } from "./offline";
 import { parseDailyRecord, parseDailyStart } from "./record";
 import { parseLedger } from "./usage";
 import { sprayHoursFrom, weatherSettings, type SprayTreatment } from "./weather";
+import { ageKey, ageRowFrom, AGE_KEY_PREFIX } from "./plantAge";
+import { blobToBase64 } from "./image";
 import { sprayShelf } from "./sprayMix";
 import { waterSettings } from "./waterBlend";
 import { t, type Lang } from "../i18n";
-import type { AppWord, Correction, DerjaKind, SpeciesWords } from "../types";
+import type { AgeRow, AppWord, ImagePayload, Correction, DerjaKind, SpeciesWords } from "../types";
 import {
   DAILY_RECORD_KEY,
   DAILY_STARTED_KEY,
@@ -1513,4 +1515,58 @@ export function saveLang(lang: Lang): Promise<void> {
 export async function loadLang(): Promise<Lang | null> {
   const value = await getSetting<unknown>(LANG_SETTING_KEY);
   return value === "en" || value === "fr" ? value : null;
+}
+
+
+// ---- plant age (0.23.0) -----------------------------------------------------
+
+/** Every stored age estimate, keyed by plant id; a row that is not an estimate is dropped. */
+export async function listAgeRows(): Promise<Map<string, AgeRow>> {
+  const rows = await readPages<{ key: string; value: unknown }>((from, to) =>
+    supabase.from("settings").select("key, value").like("key", `${AGE_KEY_PREFIX}%`).order("key", { ascending: true }).range(from, to),
+  );
+  const out = new Map<string, AgeRow>();
+  for (const r of rows) {
+    const row = ageRowFrom(r.value);
+    const id = r.key.slice(AGE_KEY_PREFIX.length);
+    if (row && id && ageKey(id) === r.key) out.set(id, row);
+  }
+  return out;
+}
+
+const PHOTO_PLANT_CHUNK = 100;
+
+/** The photo rows of these plants, newest first within each plant. */
+export async function listPhotosOf(plantIds: string[]): Promise<Map<string, Photo[]>> {
+  const out = new Map<string, Photo[]>();
+  for (let i = 0; i < plantIds.length; i += PHOTO_PLANT_CHUNK) {
+    const ids = plantIds.slice(i, i + PHOTO_PLANT_CHUNK);
+    const rows = await readPages<Photo>((from, to) =>
+      supabase
+        .from("photos")
+        .select("*")
+        .in("plant_id", ids)
+        .order("taken_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    );
+    for (const p of rows) {
+      const list = out.get(p.plant_id);
+      if (list) list.push(p);
+      else out.set(p.plant_id, [p]);
+    }
+  }
+  return out;
+}
+
+/** A saved photo as the age call takes it: the cached original, else downloaded (and cached). */
+export async function photoPayload(storagePath: string): Promise<ImagePayload> {
+  let blob = await readCachedPhoto(storagePath);
+  if (!blob) {
+    const res = await fetch(await photoUrl(storagePath));
+    if (!res.ok) throw new Error(`${res.status} for ${storagePath}`);
+    blob = await res.blob();
+    void storeCachedPhoto(storagePath, blob);
+  }
+  return { media_type: "image/jpeg", data: await blobToBase64(blob) };
 }

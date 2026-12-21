@@ -1,6 +1,6 @@
 # Plant Care user guide
 
-For version 0.22.0, as of 16 December 2026.
+For version 0.23.0, as of 21 December 2026.
 
 Plant Care is a phone app for one grower and two sites in Cap Bon: the walled backyard at home and the farm at borgdanet, Menzel Bouzelfa. You photograph a plant and Claude names it and writes a care profile for these sites. The app turns that profile into dated tasks, a morning notification and a daily round on the Today screen. Chapters 1 to 14 cover using the app, chapter 15 covers setup and administration for the owner, and chapter 16 lists what the app does not do.
 
@@ -367,7 +367,7 @@ Open a plant from the Plants list, a pin on the map, a task on Today or a scanne
 
 ### The header and the buttons
 
-The header shows the newest photo, the tag, the number of plants, the site and zone, **Show on map** when the plant has a position, the names in three languages, the scientific name, the layer and the plant type. Under them is the age line, with the date in the phone's short format: "Planted 01/06/2026 · 5 months old (establishment)", "… 3 years old (mature)" or "Planting date unknown (treated as mature)".
+The header shows the newest photo, the tag, the number of plants, the site and zone, **Show on map** when the plant has a position, the names in three languages, the scientific name, the layer and the plant type. Under them is the age line, with the date in the phone's short format: "Planted 01/06/2026 · 5 months old (establishment)", "… 3 years old (mature)" or "Planting date unknown (treated as mature)". A date Claude estimated reads "Planted ≈ Dec 2023 · estimated (2 to 4 yrs)" instead (see "Estimating planting dates" in chapter 10).
 
 - **Edit record** corrects the tag, quantity, planting date, site, zone, source, rootstock or position.
 - **Add a journal photo** opens the camera straight away and adds the photo to the journal; it becomes the header photo when it is the newest. A photo taken earlier, for example at the farm without signal, cannot be added this way, while Capture and Diagnose take one from the gallery. A journal photo carries no words; to note something beside it, use **Log something done**.
@@ -761,6 +761,18 @@ The figures the Water calculator works from (chapter 4):
 
 Under each limit, the blend it gives with the well and rain figures as typed. Decimals take a dot or a comma; here 3.085 is read as a decimal, which is the same figure in dS/m as 3,085 µS/cm. Without a connection the card shows the figures kept on the phone, which cannot be changed until the app is connected again ("No connection: these are the figures kept on this phone."). **Save** checks the figures first and names the first one out of bounds: the well from 0.1 to 20, the rain from 0 to 5 and below the well, a limit from 0.1 to 20 or empty for no limit, the extra from 0 to 50. Once saved, "Saved." shows and the phone keeps the figures for the calculator. **Back to the starting values** puts the table's values back in the fields; tap **Save** to keep them.
 
+### Estimating planting dates
+
+A plant's care stage comes from its planting date: under 24 months old it gets the establishment rules (more water), from 24 on the mature ones, and a plant with no date counts as mature. A young tree with no date therefore gets too little water. The **Planting dates** card, after the Water card, asks Claude to estimate those ages from the photos you have already saved.
+
+- **What it does.** The card says how many plants have no planting date. **Estimate missing planting dates (N plants)** goes through them one at a time, farm and backyard, in tag order, and sends each plant's two newest photos to Claude, which judges the age from the trunk, height and spread, bark, branching and the graft union. It counts the time since planting at that site, not the nursery tree's age. A line shows "3 of 20 · " and the plant's tag, with **Stop**, which finishes the plant in progress and then stops; leaving Settings stops it the same way. A second tap carries on: a plant already dated is skipped.
+- **It saves by itself.** There is no confirm step. The date saved is the 1st of the month that is Claude's best guess before today (a best guess of 3 years on 21 December 2026 saves 1 December 2023), and the plant's tasks are rebuilt at once, so a young tree's Today shows establishment waterings. It never writes over a date: a plant that already has one is skipped, and a date you type while the call runs wins.
+- **On the plant's page** the date reads "Planted ≈ Dec 2023 · estimated (2 to 4 yrs)": the month, and the range Claude gave, in months while the high end of the range is under 2 years and in whole years from then on. When both ends of the range round to the same figure it reads "about 2 yrs". The word "estimated" goes away as soon as the date is changed. This line does not show the care stage ("establishment" or "mature"); a typed date shows it again.
+- **To correct a date**, open the plant, tap **Edit record**, type the real date in Planted on and save. The tasks follow. No other undo exists.
+- **"Needs a whole-plant photo."** When the photos cannot show the age (a leaf, a fruit, a close-up), nothing is saved and the plant is listed at the end of the card, by tag, with a link to its page and Claude's advice on which photo would do. A plant with no photo is listed too ("No photo yet"); an unclear plant that has photos but no advice from Claude reads "Add a photo of the whole plant". A listed plant is not sent again until you add a new photo to it, so a second run costs nothing for it; take a photo of the whole tree from a few metres, then run the card again.
+- **After a run** the card reads "12 dated · 6 need a whole-plant photo · 2 failed". A plant that failed (an error, or a reply lost on the way) is not counted as dated and is tried again on the next run. Without a connection the run stops at once ("No connection: stopped after 5 plants") and the next tap carries on. A reply lost after Claude answered is looked for, not paid twice.
+- **Cost.** One Claude call per plant sent, about 5 cents each like an identification with two photos (chapter 13). A plant with a date, or already judged unclear on the same photos, costs nothing.
+
 ### Language
 
 **English** or **Français**, for this phone; the app reloads. Some text keeps its language:
@@ -801,7 +813,7 @@ A list of zones for each site, offered first on the plant record form and in the
 
 ### Claude usage
 
-This month's Claude calls and last month's, added up by the functions as the calls are made: "November 2026: 23 calls, about $2.10", with the calls by kind beneath (identifications, profiles, diagnoses, questions, checks, derja word lists), the tokens in and out (thinking included), the calls that failed after Claude had spent tokens, and those a fallback model answered, counted at Fable prices. The last line gives the list prices the estimate uses: $10 per million tokens in, $50 out, $0.25 for a cache read, $12.50 for a cache write. The estimate is for Claude alone; Vercel and Supabase stay on their free tiers. A call that Vercel stops before it ends is the one thing the ledger misses; the Claude Console has the bill itself.
+This month's Claude calls and last month's, added up by the functions as the calls are made: "November 2026: 23 calls, about $2.10", with the calls by kind beneath (identifications, profiles, diagnoses, questions, checks, derja word lists, age estimates), the tokens in and out (thinking included), the calls that failed after Claude had spent tokens, and those a fallback model answered, counted at Fable prices. The last line gives the list prices the estimate uses: $10 per million tokens in, $50 out, $0.25 for a cache read, $12.50 for a cache write. The estimate is for Claude alone; Vercel and Supabase stay on their free tiers. A call that Vercel stops before it ends is the one thing the ledger misses; the Claude Console has the bill itself.
 
 ### Account, install, phase and version
 
@@ -929,6 +941,7 @@ Every call runs on Claude Fable 5.1. When Fable declines, Anthropic's fallback m
 | Identification | Each photo sent from Capture, each Retry and each second photo | 5 cents |
 | New species profile | A species new to the library, a typed name that is not an exact match, a rewrite | 15 cents |
 | Diagnosis | Each Send to Claude, from a plant's page or from Capture, where naming a plant with no record adds a few tokens | 5 to 10 cents |
+| Planting date estimate | Each plant sent from Settings → Planting dates | 5 cents (an estimate, not yet measured) |
 | Derja words | Each Get derja words or Refresh words on a species | 5 to 10 cents (an estimate, not yet measured) |
 | Question | Each Ask | 9 to 18 cents |
 | Planting check | Each Check | 10 to 18 cents, plus about 15 cents for a new profile when the name is not an exact match of a stored one |

@@ -798,8 +798,8 @@ export function usageKey(month: string): string {
 }
 
 /** The routes that call Claude. */
-export type UsageRoute = "identify" | "profile" | "diagnose" | "ask" | "check" | "derja";
-export const USAGE_ROUTES: UsageRoute[] = ["identify", "profile", "diagnose", "ask", "check", "derja"];
+export type UsageRoute = "identify" | "profile" | "diagnose" | "ask" | "check" | "derja" | "age";
+export const USAGE_ROUTES: UsageRoute[] = ["identify", "profile", "diagnose", "ask", "check", "derja", "age"];
 
 /** How a Claude call ended, for the ledger: answered, declined, or failed after tokens were spent. */
 export type CallOutcome = "answered" | "refused" | "failed";
@@ -827,3 +827,35 @@ export interface UsageLedger extends UsageTotals {
 
 /** The settings key under which the language chosen in Settings reaches the server (api/_lang.ts). */
 export const LANG_SETTING_KEY = "lang";
+
+/** What Claude says of a plant's age from its photos (prompts/age.schema.json). */
+export interface AgeEstimate {
+  judgeable: boolean;
+  low_years: number;
+  best_years: number;
+  high_years: number;
+  evidence: string;
+  photo_advice: string;
+}
+
+/** The settings row `age:<plant id>`: the last estimate and the photos it was made from. */
+export interface AgeRow {
+  status: "estimated" | "unclear";
+  low_years: number;
+  best_years: number;
+  high_years: number;
+  planted_on: string | null;
+  photo_ids: string[];
+  evidence: string;
+  photo_advice: string;
+  asked_at: string;
+  at: string;
+}
+
+/** POST /api/identify in its age mode. */
+export interface AgeRequest {
+  images: ImagePayload[];
+  age: { plant_id: string; photo_ids: string[]; asked_at: string };
+}
+
+export type AgeResponse = ({ status: "estimated" | "unclear"; row: AgeRow } | { status: "has_date" }) & Usage;

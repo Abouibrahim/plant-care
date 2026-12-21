@@ -298,6 +298,7 @@ export const en = {
     plantedOn: "Planted",
     ageMonths: (m: number) => (m < 24 ? `${m} months old (establishment)` : `${Math.floor(m / 12)} years old (mature)`),
     ageUnknown: "Planting date unknown (treated as mature)",
+    plantedEstimated: (month: string, range: string) => `Planted ≈ ${month} · estimated (${range})`,
     quantity: (n: number) => (n === 1 ? "1 plant" : `${n} plants`),
     photoKinds: { identify: "Identification", journal: "Journal", problem: "Problem" },
     delete: "Delete this plant",
@@ -1035,9 +1036,9 @@ export const en = {
     version: "Version",
     installTitle: "Install on the phone",
     installBody: "Open this page in Chrome, then menu → Add to Home screen.",
-    phaseTitle: "Phase 22",
+    phaseTitle: "Phase 23",
     phaseBody:
-      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, the spraying conditions on Today every day: good, fair or poor now, why, and the next good window, Diagnose from Capture without opening the plant: the plants near where the photo was taken, a search, or a plant with no record that Claude names too, and now the calculators: the amount for your sprayer from the rate on a product's label, in rainwater, and litres split into rain and well water for the salt, with this week's waterings per site.",
+      "Capture, identify, profile, the task calendar with the Today screen, push reminders, diagnosis of problem photos, the French interface, CSV exports, zone lists per site, hand editing of the care calendar and the pests, questions to Claude about a plant, a check before planting, the weather, the plant map and QR tags for the trees, the tables closed to every account but the owner's, photo thumbnails kept on the phone, a site's waterings done in one tap, a note on Done, a log of care done by hand, a zone's waterings and shared window jobs in one card and one line of the morning push, Today's work by kind of task with a list to share, Today without a connection with Done and Skip kept on the phone until it returns, a question, check or diagnosis whose reply was lost found again instead of paid twice, the morning run on record, what the Claude calls cost this month, the notifications in the language chosen here, the app's own words for every failure, a lighter morning run and the functions beside the database, the derja word beside each key term of a diagnosis, to say to a worker or a supplier, with your own corrections remembered, the same words on a plant's Needs, Calendar, Health and Guild tabs and on the species page, fetched for a species when you ask, one word for a term everywhere, the word beside the plants, pests, products and tools a task card names, without a connection too, a backup of everything in one file, zones and species to find plants, moving plants to a zone in one go, the spraying conditions on Today every day: good, fair or poor now, why, and the next good window, Diagnose from Capture without opening the plant: the plants near where the photo was taken, a search, or a plant with no record that Claude names too, and now the calculators: the amount for your sprayer from the rate on a product's label, in rainwater, and litres split into rain and well water for the salt, with this week's waterings per site, and now planting dates estimated from the photos you've saved, so young trees get establishment care.",
     reminders: {
       title: "Reminders",
       body: "Every morning at 06:00, one notification per site with the tasks due today, the overdue ones, and the windows that open soon, and a weather notification when an alert or a rain skip applies.",
@@ -1082,7 +1083,7 @@ export const en = {
       body: "The calls of this month and the one before, added up by the functions as they are made, with an estimate at Claude Fable 5.1 list prices. Vercel and Supabase stay on their free tiers.",
       month: (month: string, calls: number, cost: string) => `${month}: ${calls === 1 ? "1 call" : `${calls} calls`}, about ${cost}`,
       none: (month: string) => `${month}: no call`,
-      routes: { identify: "identifications", profile: "profiles", diagnose: "diagnoses", ask: "questions", check: "checks", derja: "derja word lists" },
+      routes: { identify: "identifications", profile: "profiles", diagnose: "diagnoses", ask: "questions", check: "checks", derja: "derja word lists", age: "age estimates" },
       byRoute: (parts: string) => `By kind: ${parts}`,
       tokens: (input: number, output: number) => `${input.toLocaleString()} in / ${output.toLocaleString()} out tokens (thinking included)`,
       failed: (n: number) => (n === 1 ? "1 call failed after spending" : `${n} calls failed after spending`),
@@ -1181,6 +1182,27 @@ export const en = {
     noData: "The database returned nothing",
   },
 
+  /** Planting dates estimated from photos (src/lib/plantAge.ts). */
+  plantAge: {
+    rangeMonths: (lo: number, hi: number) => `${lo} to ${hi} months`,
+    rangeYears: (lo: number, hi: number) => `${lo} to ${hi} yrs`,
+    aboutMonths: (n: number) => `about ${n} ${n === 1 ? "month" : "months"}`,
+    aboutYears: (n: number) => `about ${n} ${n === 1 ? "yr" : "yrs"}`,
+    underMonth: "under 1 month",
+    title: "Planting dates",
+    intro: (n: number) => `${n} ${n === 1 ? "plant has" : "plants have"} no planting date. Claude can estimate their age from the photos you've saved.`,
+    none: "Every plant has a planting date.",
+    start: (n: number) => `Estimate missing planting dates (${n} ${n === 1 ? "plant" : "plants"})`,
+    progress: (i: number, n: number, tag: string) => `${i} of ${n} · ${tag}`,
+    stop: "Stop",
+    summary: (d: number, u: number, f: number) => `${d} dated · ${u} need a whole-plant photo · ${f} failed`,
+    offline: (done: number) => `No connection: stopped after ${done} ${done === 1 ? "plant" : "plants"}`,
+    noPhoto: "No photo yet",
+    wholePlant: "Add a photo of the whole plant",
+    nothingNew: "Nothing new to estimate: add a whole-plant photo to the plants below.",
+    stopping: "Stopping after this plant…",
+    loadFailed: "Could not read the plants",
+  },
   enums: {
     plant_type: {
       tree: "Tree",

@@ -1,15 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, ChevronLeft, ClipboardPen, ImagePlus, MapPin, MapPinned, MessageCircleQuestionMark, Pencil, QrCode, Stethoscope, Trash2, X } from "lucide-react";
-import { t } from "../i18n";
+import { lang, t } from "../i18n";
 import { api } from "../lib/api";
 import { describeError } from "../lib/errors";
 import { storedAnswer } from "../lib/ask";
 import { ageInMonths, localIsoDate, toLocalDate } from "../lib/dates";
+import { ageKey, ageRangeWords, ageRowFrom, estimatedMonthWords, isEstimatedDate } from "../lib/plantAge";
 import {
   completeTask,
   deletePlant,
   getPlant,
+  getSetting,
   insertPhoto,
   listJournal,
   listPhotos,
@@ -37,7 +39,7 @@ import { AskPanel } from "./plant/AskPanel";
 import { DiagnosePanel } from "./plant/DiagnosePanel";
 import { LogSheet } from "./plant/LogSheet";
 import { PastDiagnoses } from "./plant/PastDiagnoses";
-import type { JournalEntry, Photo, PhotoKind, PlantWithSpecies, Question, Task, TaskStatus, TaskType } from "../types";
+import type { AgeRow, JournalEntry, Photo, PhotoKind, PlantWithSpecies, Question, Task, TaskStatus, TaskType } from "../types";
 
 // The position sheet brings Leaflet: it loads when the sheet opens.
 const PositionSheet = lazy(() => import("./map/PositionSheet"));
@@ -98,6 +100,7 @@ export function PlantScreen() {
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [ageRow, setAgeRow] = useState<{ id: string; row: AgeRow | null } | null>(null);
   const [extras, setExtras] = useState<Extras | null>(null);
   const [extrasError, setExtrasError] = useState<{ id: string; message: string } | null>(null);
   const [extrasKey, setExtrasKey] = useState(0);
@@ -120,6 +123,18 @@ export function PlantScreen() {
       .catch((err: unknown) => {
         if (active) setLoadError({ id, message: describeError(err) });
       });
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    // The estimated-date mark is a settings row read beside the page; a failed read means no mark.
+    getSetting<unknown>(ageKey(id))
+      .then((raw) => active && setAgeRow({ id, row: ageRowFrom(raw) }))
+      .catch(() => active && setAgeRow({ id, row: null }));
     return () => {
       active = false;
     };
@@ -303,6 +318,7 @@ export function PlantScreen() {
   const today = localIsoDate();
   const ageMonths = ageInMonths(plant.planted_on, today);
   const busy = saving || uploading || deleting;
+  const estimate = ageRow?.id === id && isEstimatedDate(plant.planted_on, ageRow.row) ? ageRow.row : null;
 
   return (
     <div className="screen">
@@ -356,7 +372,9 @@ export function PlantScreen() {
       </div>
 
       <p className="muted small">
-        {plant.planted_on && ageMonths !== null
+        {plant.planted_on && estimate
+          ? t.plant.plantedEstimated(estimatedMonthWords(plant.planted_on, lang), ageRangeWords(estimate, t))
+          : plant.planted_on && ageMonths !== null
           ? `${t.plant.plantedOn} ${formatIsoDate(plant.planted_on)} · ${t.plant.ageMonths(ageMonths)}`
           : t.plant.ageUnknown}
       </p>

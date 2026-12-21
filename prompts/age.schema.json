@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "judgeable": { "type": "boolean" },
+    "low_years": { "type": "number" },
+    "best_years": { "type": "number" },
+    "high_years": { "type": "number" },
+    "evidence": { "type": "string" },
+    "photo_advice": { "type": "string" }
+  },
+  "required": ["judgeable", "low_years", "best_years", "high_years", "evidence", "photo_advice"],
+  "additionalProperties": false
+}
