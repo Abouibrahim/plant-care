@@ -2,6 +2,10 @@
 
 Deviations from `docs/SPEC.md` or `CLAUDE.md`, with the alternative taken. Newest first.
 
+## 2026-12-25 — 0.23.1: a recovered age estimate waits for its planting date
+
+The `/api/identify` age mode writes the `age:<plant id>` row before `planted_on`, so that no date exists without its mark. The lost-reply recovery took that row alone as the finished answer, so a reply lost while the date write failed was counted as dated, although the plant had no date and was sent, and paid for, again on the next run (found by the automatic review of PR 4). The recovery now also reads the plant's `planted_on`: equal to the row's, the estimate stands; another date, typed by the grower during the call, is `has_date`; none yet, it keeps looking until the usual deadline and then counts the plant as failed. An unclear row writes no date and is taken at once. The order of the writes and the route are unchanged.
+
 ## 2026-12-21 — Planting dates estimated from photos (0.23.0)
 
 On 2026-12-17, 20 farm plants had no planting date, and an undated plant counts as mature, so a young tree among them got too little water. Mohamed chose on 2026-12-17 that the estimate is **saved automatically** and that it is **one batch over the photos already saved**, started from Settings (no per-plant button, no age in identification); he approved the design on 2026-12-21 ("yes"). The design is `docs/superpowers/specs/2026-12-21-plant-age-design.md` and `PHASE23.md` the milestone. No SQL step, no new function (still ten of Hobby's twelve).

@@ -110,6 +110,14 @@ export async function getPlant(id: string): Promise<PlantWithSpecies | null> {
   return optional(r) as PlantWithSpecies | null;
 }
 
+/** A plant's planting date alone, null when it has none or the plant is gone: what a recovered age estimate is checked against (0.23.1). */
+export async function getPlantedOn(id: string, signal?: AbortSignal): Promise<string | null> {
+  let q = supabase.from("plants").select("planted_on").eq("id", id);
+  if (signal) q = q.abortSignal(signal);
+  const r = await q.maybeSingle();
+  return (optional(r) as Pick<Plant, "planted_on"> | null)?.planted_on ?? null;
+}
+
 /** A fresh row id made in the browser, so a write retried after a lost reply finds its own row. */
 export function newId(): string {
   return crypto.randomUUID();

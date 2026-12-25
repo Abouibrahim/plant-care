@@ -322,9 +322,53 @@ describe("a lost diagnosis with no plant (0.21.0)", () => {
       );
       await vi.advanceTimersByTimeAsync(5_000);
       sharedState.settings.push({ key: "age:pl1", value: ageRow(ASKED_AGE) });
+      sharedState.plants.push({ id: "pl1", planted_on: "2023-12-01" });
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await settled).toMatchObject({ status: "estimated", row: { planted_on: "2023-12-01" }, input_tokens: 0 });
       expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("waits for the planting date when only the row is written", async () => {
+      const { fetchMock } = mockFetch([lost()]);
+      const plant: Record<string, unknown> = { id: "pl1", planted_on: null };
+      sharedState.plants.push(plant);
+      sharedState.settings.push({ key: "age:pl1", value: ageRow(ASKED_AGE) });
+      let done = false;
+      const settled = api.estimateAge(ageRequest).finally(() => (done = true));
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(done).toBe(false);
+      plant.planted_on = "2023-12-01";
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await settled).toMatchObject({ status: "estimated", row: { planted_on: "2023-12-01" } });
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("is a lost reply, not an estimate, when the planting date never lands", async () => {
+      const { fetchMock } = mockFetch([lost()]);
+      sharedState.plants.push({ id: "pl1", planted_on: null });
+      sharedState.settings.push({ key: "age:pl1", value: ageRow(ASKED_AGE) });
+      const settled = api.estimateAge(ageRequest).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(await settled).toBeInstanceOf(LostReplyError);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("answers has_date when the grower typed another date during the call", async () => {
+      mockFetch([lost()]);
+      sharedState.plants.push({ id: "pl1", planted_on: "2025-04-10" });
+      sharedState.settings.push({ key: "age:pl1", value: ageRow(ASKED_AGE) });
+      const settled = api.estimateAge(ageRequest).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(await settled).toMatchObject({ status: "has_date", input_tokens: 0 });
+    });
+
+    it("takes an unclear row at once, since it writes no date", async () => {
+      mockFetch([lost()]);
+      sharedState.plants.push({ id: "pl1", planted_on: null });
+      sharedState.settings.push({ key: "age:pl1", value: { ...ageRow(ASKED_AGE), status: "unclear", planted_on: null } });
+      const settled = api.estimateAge(ageRequest).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await settled).toMatchObject({ status: "unclear" });
     });
 
     it("ignores a row from an earlier run", async () => {
