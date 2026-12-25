@@ -2,7 +2,7 @@
 // reply is lost on the way is not a failed call: the routes store their row before they reply (Phase
 // 14, and /api/profile since 0.8.2), so the app looks for the stored row instead of paying twice.
 import { supabase } from "./supabase";
-import { getCheck, getPhoto, getQuestion, getSetting, getSpeciesWords, notifyTasksChanged } from "./db";
+import { getCheck, getPhoto, getPlantedOn, getQuestion, getSetting, getSpeciesWords, notifyTasksChanged } from "./db";
 import { looseFromRow } from "./diagnoseAnywhere";
 import { ageKey, ageRowFrom } from "./plantAge";
 import { problemResult } from "./diagnosis";
@@ -31,6 +31,7 @@ import {
   type PushSubscribeResponse,
   type PushSubscriptionJson,
   type WeatherResponse,
+  type Usage,
 } from "../types";
 
 function parseJson(text: string): unknown {
@@ -205,18 +206,18 @@ export const api = {
   /**
    * A plant's planting date estimated from its saved photos (0.23.0). The route keeps the estimate in
    * the settings row `age:<plant id>` with the time the app asked, so a lost reply is found there,
-   * taken only when it carries this request's time.
+   * taken only when it carries this request's time. The route writes that row before the planting date,
+   * so an estimated row counts only once the plant has a date (0.23.1): the row's own, or `has_date`
+   * when the grower typed another meanwhile.
    */
   estimateAge: (req: AgeRequest, opts?: RecoverOptions) =>
     withRecovery<AgeResponse>(
       () => callApi<AgeResponse>("identify", req),
       () =>
-        getSetting<unknown>(ageKey(req.age.plant_id), lookupBound()).then((raw) => {
+        getSetting<unknown>(ageKey(req.age.plant_id), lookupBound()).then(async (raw) => {
           const row = ageRowFrom(raw);
           if (!row || row.asked_at !== req.age.asked_at) return null;
-          return {
-            status: row.status,
-            row,
+          const usage: Usage = {
             model: null,
             input_tokens: 0,
             output_tokens: 0,
@@ -224,6 +225,12 @@ export const api = {
             cache_read_input_tokens: 0,
             cache_creation_input_tokens: 0,
           };
+          if (row.status === "estimated") {
+            const plantedOn = await getPlantedOn(req.age.plant_id, lookupBound());
+            if (!plantedOn) return null;
+            if (plantedOn !== row.planted_on) return { status: "has_date", ...usage };
+          }
+          return { status: row.status, row, ...usage };
         }),
       opts,
     ),
